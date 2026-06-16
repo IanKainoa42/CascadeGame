@@ -1,0 +1,11 @@
+{
+  "appId": "com.YOURNAME.cascade",
+  "appName": "Cascade",
+  "webDir": "www",
+  "backgroundColor": "#080c18",
+  "ios": {
+    "backgroundColor": "#080c18",
+    "contentInset": "always",
+    "limitsNavigationsToAppBoundDomains": true
+  }
+}

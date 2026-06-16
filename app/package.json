@@ -1,0 +1,20 @@
+{
+  "name": "cascade",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cascade — an abstract chain-reaction strategy game (hex board, clash capture). Universal iPhone + iPad app via Capacitor.",
+  "scripts": {
+    "ios:add": "cap add ios",
+    "ios:assets": "capacitor-assets generate --ios --iconBackgroundColor '#080c18' --iconBackgroundColorDark '#080c18' --splashBackgroundColor '#080c18' --splashBackgroundColorDark '#080c18'",
+    "ios:sync": "cap sync ios",
+    "ios:open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^8.3.4",
+    "@capacitor/ios": "^8.3.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.4",
+    "@capacitor/assets": "^3.0.5"
+  }
+}

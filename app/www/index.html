@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#080c18" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Cascade" />
+<meta name="format-detection" content="telephone=no" />
+<title>Cascade</title>
+<style>
+  :root{--bg:#080c18;--panel:#0e1426;--panel2:#131b30;--ink:#e8edf9;--muted:#8e9ab8;--line:rgba(255,255,255,.07)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:
+      radial-gradient(1200px 700px at 18% -10%,#11203f 0%,transparent 55%),
+      radial-gradient(1000px 600px at 112% 8%,#1a1033 0%,transparent 50%),var(--bg);
+    background-attachment:fixed;
+    color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;
+    display:flex;justify-content:center;
+    padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+    -webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:manipulation}
+  /* native-app touch tuning */
+  .hex,.btn,.seg button,.seat,details.help summary{touch-action:manipulation}
+  @media (max-width:480px){
+    .wrap{max-width:100%}
+    h1{font-size:21px;letter-spacing:.18em}
+    .tag{display:none}
+    .controls{gap:8px 10px;padding:10px}
+    .group{gap:6px}
+    .group>label{font-size:10px}
+    .seg button{padding:6px 9px;font-size:12px}
+    .seat{padding:6px 10px}
+    .btn{padding:9px 14px}
+  }
+  .wrap{width:100%;max-width:720px}
+  header.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{font-size:27px;letter-spacing:.26em;margin:0;font-weight:800;
+     background:linear-gradient(90deg,#22d3ee,#a78bfa 60%,#fb7185);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--muted);font-size:12.5px}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0 6px}
+  .group{display:flex;align-items:center;gap:8px}
+  .group>label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em}
+  .seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);padding:6px 11px;font:inherit;font-size:13px;cursor:pointer;transition:.15s}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button:hover{color:var(--ink)}
+  .seg button.active{background:linear-gradient(180deg,#243152,#1a2440);color:#fff;font-weight:600}
+  #seats{display:flex;gap:6px;flex-wrap:wrap}
+  .seat{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer;display:flex;gap:7px;align-items:center}
+  .seat .dot{width:9px;height:9px;border-radius:50%}
+  .seat .role{color:var(--muted);font-variant:all-small-caps;letter-spacing:.06em}
+  .btn{appearance:none;border:0;border-radius:10px;cursor:pointer;color:#06121f;font:inherit;font-weight:700;font-size:13.5px;padding:8px 15px;background:linear-gradient(180deg,#5ee0f0,#22d3ee)}
+  .btn:hover{filter:brightness(1.06)}
+
+  .players{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .pchip{display:flex;align-items:center;gap:8px;border-radius:999px;padding:6px 13px;font-size:13.5px;border:1px solid transparent;transition:.18s}
+  .pchip .pdot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 8px currentColor}
+  .pchip.cur{font-weight:700}.pchip.dead{opacity:.32;text-decoration:line-through}
+  .pchip .you{font-size:10.5px;letter-spacing:.05em;opacity:.7}
+
+  .board-wrap{position:relative;display:flex;justify-content:center;margin-top:6px}
+  #board{position:relative;border-radius:18px;background:#0b1122;border:1px solid var(--line);transition:box-shadow .3s}
+  .hex{position:absolute;display:flex;align-items:center;justify-content:center;cursor:pointer;
+    background:#18213c;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+    font-weight:800;color:#46527a;transition:transform .14s ease,filter .2s,background .2s;--orb:#6b7aa0}
+  .hex:hover{filter:brightness(1.18)}
+  .hex.has{color:var(--orb)}
+  .hex.near{animation:breathe 1.05s ease-in-out infinite}
+  @keyframes breathe{0%,100%{filter:drop-shadow(0 0 2px var(--orb))}50%{filter:drop-shadow(0 0 9px var(--orb))}}
+  .hex.boom{transform:scale(1.16);filter:drop-shadow(0 0 11px var(--orb));z-index:5}
+  .hex.cap{animation:capPulse .5s ease}
+  @keyframes capPulse{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+  .hex.block{animation:blockFlash .45s ease}
+  @keyframes blockFlash{0%{background:#cfe8ff}40%{background:#7aa6cc}100%{}}
+  .hex.c1{filter:brightness(.86)}.hex.c2{filter:brightness(.72)}
+  .hex.void{cursor:default;background:#05080f;color:transparent}
+  .hex.invalid{animation:shake .3s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+  .fly-orb{position:absolute;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;pointer-events:none;z-index:6}
+
+  .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:13px;align-items:center;justify-content:center;border-radius:18px;text-align:center;background:rgba(6,10,20,.76);backdrop-filter:blur(3px);z-index:20}
+  .banner.show{display:flex;animation:fade .3s}@keyframes fade{from{opacity:0}to{opacity:1}}
+  .banner h2{margin:0;font-size:28px}.banner p{margin:0;color:var(--muted)}
+
+  .status{min-height:1.5em;margin:13px 2px 0;color:#cfd8ef;font-size:14px}.status b{color:#fff}
+  details.help{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 16px}
+  details.help summary{cursor:pointer;padding:11px 0;font-weight:600;color:#dbe3f6;list-style:none}
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::before{content:"▸ ";color:var(--muted)}details.help[open] summary::before{content:"▾ "}
+  .help ul{margin:.2em 0 1em;padding-left:1.1em;color:#c4cee6}.help li{margin:.45em 0}
+  .help .k{color:#22d3ee;font-weight:600}.help .k2{color:#fb7185;font-weight:600}
+  footer{color:var(--muted);font-size:12px;margin-top:16px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1>CASCADE</h1><span class="tag">hex edition · clash capture · overpower a cell to take it</span></header>
+
+  <div class="controls">
+    <div class="group"><label>Players</label><div class="seg" data-group="players">
+      <button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+    <div class="group"><label>Board</label><div class="seg" data-group="size">
+      <button data-v="S">Small</button><button data-v="M">Med</button><button data-v="L">Large</button></div></div>
+    <div class="group"><label>Capture</label><div class="seg" data-group="capture">
+      <button data-v="clash">Clash</button><button data-v="instant">Instant</button></div></div>
+    <div class="group"><label>Terrain</label><div class="seg" data-group="decay">
+      <button data-v="stable">Stable</button><button data-v="normal">Normal</button><button data-v="brittle">Brittle</button></div></div>
+    <div class="group"><label>Speed</label><div class="seg" data-group="speed">
+      <button data-v="calm">Calm</button><button data-v="normal">Normal</button><button data-v="fast">Fast</button></div></div>
+    <div class="group"><label>Seats</label><div id="seats"></div></div>
+    <button class="btn" id="newGame">New game</button>
+  </div>
+
+  <div class="players" id="scoreboard"></div>
+
+  <div class="board-wrap">
+    <div id="board"></div>
+    <div class="banner" id="banner"><h2 id="bannerTitle">—</h2><p id="bannerSub"></p><button class="btn" id="bannerBtn">Play again</button></div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <details class="help">
+    <summary>How to play</summary>
+    <ul>
+      <li><b>Goal:</b> be the last color with orbs.</li>
+      <li><b>Your turn:</b> click an <span class="k">empty</span> hex or one of <span class="k">your own</span> to add an orb.</li>
+      <li><b>Critical mass = number of touching hexes</b> — outer hexes 3–4, inner hexes 6. At that count a hex <b>bursts</b>, sending one orb to each neighbor, then empties.</li>
+      <li><b>Clash capture:</b> an arriving force only takes a hex if it's <b>stronger</b> than the orbs there. <span class="k">More</span> orbs than the defender → you capture and keep the surplus. <span class="k2">Equal</span> → both wiped, hex goes neutral. <span class="k2">Fewer</span> → you just knock orbs off; they hold. Orbs hitting one hex from several sides in the same wave <b>combine</b> — so gang up to overwhelm.</li>
+      <li><b>Instant mode</b> (toggle) = the classic rule: a single orb hijacks the hex outright. Flip between them to feel the difference.</li>
+      <li><b>Collapsing terrain:</b> every burst cracks a hex; after enough it caves into a <b>void</b>, lowering its neighbors' critical mass — the board reshapes as you fight.</li>
+    </ul>
+  </details>
+
+  <footer>Pillars: tactical chain reactions + a dynamic, collapsing board · hex geometry, strength-based capture.</footer>
+</div>
+
+<script>
+/* ===================== CASCADE · Hex + Clash ===================== */
+const COLORS=[{name:'Cyan',orb:'#22d3ee'},{name:'Rose',orb:'#fb7185'},{name:'Amber',orb:'#f5b53d'},{name:'Violet',orb:'#a78bfa'}];
+const RADIUS={S:2,M:3,L:4};
+const HEXR ={S:34,M:28,L:22};
+const DECAY={stable:99,normal:3,brittle:2};
+const SPEED={calm:300,normal:185,fast:105};
+
+/* ---------- ENGINE (pure, hex adjacency; copied into the node test) ---------- */
+const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+function genCoords(N){const a=[];for(let q=-N;q<=N;q++)for(let r=-N;r<=N;r++){if(Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=N)a.push([q,r]);}return a;}
+function buildAdj(coords){
+  const key=(q,r)=>q+','+r,idx=new Map();
+  coords.forEach((c,i)=>idx.set(key(c[0],c[1]),i));
+  return coords.map(([q,r])=>{const o=[];for(const[dq,dr]of DIRS){const j=idx.get(key(q+dq,r+dr));if(j!==undefined)o.push(j);}return o;});
+}
+function critMass(cells,adj,i){let n=0;for(const k of adj[i])if(!cells[k].isVoid)n++;return Math.max(1,n);}
+function findExploding(cells,adj){const e=[];for(let i=0;i<cells.length;i++){const x=cells[i];if(!x.isVoid&&x.count>=critMass(cells,adj,i))e.push(i);}return e;}
+function distinctOwners(cells){const s=new Set();for(const x of cells)if(x.count>0&&x.owner!=null)s.add(x.owner);return s;}
+// one simultaneous wave; mode = 'instant' | 'clash'; returns collapses
+function applyWave(cells,adj,crackLimit,mode,ex){
+  const incoming=new Map(); // target -> Map(ownerIndex -> orbs arriving)
+  for(const i of ex){
+    const cell=cells[i],cm=critMass(cells,adj,i),owner=cell.owner;
+    cell.count-=cm;cell.cracks+=1;
+    if(cell.count<=0){cell.count=0;cell.owner=null;}
+    for(const k of adj[i]){
+      if(cells[k].isVoid)continue;
+      let m=incoming.get(k);if(!m){m=new Map();incoming.set(k,m);}
+      m.set(owner,(m.get(owner)||0)+1);
+    }
+  }
+  let collapses=0;
+  for(const i of ex){const cell=cells[i];if(!cell.isVoid&&cell.cracks>=crackLimit){cell.isVoid=true;cell.owner=null;cell.count=0;cell.cracks=0;collapses++;}}
+  for(const [k,m] of incoming){
+    const cell=cells[k];if(cell.isVoid)continue;
+    if(mode==='instant'){
+      let add=0,bestO=null,bestC=-1;
+      for(const [o,c] of m){add+=c;if(c>bestC){bestC=c;bestO=o;}}
+      cell.count+=add;cell.owner=bestO;                 // single orb hijacks + absorbs
+    }else{
+      let occC=cell.count,occO=cell.owner;              // defender
+      const owners=[...m.keys()].sort((a,b)=>a-b);      // resolve deterministically
+      for(const o of owners){
+        const f=m.get(o);
+        if(occC===0||occO==null){occO=o;occC=f;}        // claim empty
+        else if(o===occO){occC+=f;}                     // reinforce
+        else if(f>occC){occO=o;occC=f-occC;}            // overpower → keep surplus
+        else if(f===occC){occO=null;occC=0;}            // mutual annihilation
+        else{occC=occC-f;}                              // chip; defender holds
+      }
+      cell.count=occC;cell.owner=occC>0?occO:null;
+    }
+  }
+  return collapses;
+}
+function resolvePure(cells,adj,crackLimit,mode){
+  let chain=0,collapses=0,guard=0;
+  while(guard++<200000){
+    if(distinctOwners(cells).size<=1)break;
+    const ex=findExploding(cells,adj);if(!ex.length)break;
+    chain+=ex.length;collapses+=applyWave(cells,adj,crackLimit,mode,ex);
+  }
+  return {chain,collapses};
+}
+/* ---------- END ENGINE ---------- */
+
+let settings={players:2,size:'S',capture:'clash',decay:'normal',speed:'normal',seats:[false,true,false,false]};
+let state=null,hexEls=[];
+
+function newGame(){
+  const n=settings.players,N=RADIUS[settings.size],R=HEXR[settings.size];
+  const coords=genCoords(N),adj=buildAdj(coords);
+  // geometry
+  const gap=5,boxW=Math.sqrt(3)*R-gap,boxH=2*R-gap,pad=10;
+  const pts=coords.map(([q,r])=>({x:Math.sqrt(3)*R*(q+r/2),y:1.5*R*r}));
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  pts.forEach(p=>{minX=Math.min(minX,p.x-boxW/2);maxX=Math.max(maxX,p.x+boxW/2);minY=Math.min(minY,p.y-boxH/2);maxY=Math.max(maxY,p.y+boxH/2);});
+  const centers=pts.map(p=>({x:p.x-minX+pad,y:p.y-minY+pad}));
+  state={
+    coords,adj,centers,boxW,boxH,R,
+    players:n,capture:settings.capture,crackLimit:DECAY[settings.decay],delay:SPEED[settings.speed],
+    ai:settings.seats.slice(0,n),
+    cells:coords.map(()=>({owner:null,count:0,cracks:0,isVoid:false})),
+    current:0,hasMoved:Array(n).fill(false),alive:Array(n).fill(true),
+    busy:false,gameOver:false,winner:null,status:'',gen:(state?state.gen+1:1),
+    W:(maxX-minX)+pad*2,H:(maxY-minY)+pad*2
+  };
+  buildBoard();renderAll();fitBoard();
+  banner.classList.remove('show');
+  state.status=state.ai[0]?'':`<b>${COLORS[0].name}</b> to move.`;renderStatus();
+  if(state.ai[state.current])scheduleAI();
+}
+
+function buildBoard(){
+  board.style.width=state.W+'px';board.style.height=state.H+'px';
+  board.innerHTML='';hexEls=[];
+  const fs=Math.round(state.R*0.78);
+  for(let i=0;i<state.cells.length;i++){
+    const el=document.createElement('div');el.className='hex';
+    el.style.width=state.boxW+'px';el.style.height=state.boxH+'px';
+    el.style.left=(state.centers[i].x-state.boxW/2)+'px';
+    el.style.top =(state.centers[i].y-state.boxH/2)+'px';
+    el.style.fontSize=fs+'px';
+    el.addEventListener('click',()=>onClick(i));
+    board.appendChild(el);hexEls.push(el);
+  }
+}
+
+function ownsCount(p){let s=0;for(const c of state.cells)if(c.owner===p&&c.count>0)s+=c.count;return s;}
+function rgba(hex,a){const h=hex.replace('#','');const n=parseInt(h,16);return`rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;}
+
+function renderAll(){
+  for(let i=0;i<state.cells.length;i++){
+    const cell=state.cells[i],el=hexEls[i];
+    el.className='hex';
+    if(cell.isVoid){el.classList.add('void');el.textContent='';el.style.background='#05080f';continue;}
+    const orb=cell.owner!=null?COLORS[cell.owner].orb:'#6b7aa0';
+    el.style.setProperty('--orb',orb);
+    el.style.background=cell.owner!=null?rgba(orb,.17):'#18213c';
+    el.style.color=cell.owner!=null?orb:'#46527a';
+    if(cell.cracks===1)el.classList.add('c1');else if(cell.cracks>=2)el.classList.add('c2');
+    const cm=critMass(state.cells,state.adj,i);
+    if(cell.count>0&&cell.count===cm-1)el.classList.add('near');
+    if(cell.count>0)el.classList.add('has');
+    el.textContent=cell.count>0?cell.count:'';
+  }
+  const cur=state.gameOver?'#5b6890':COLORS[state.current].orb;
+  board.style.boxShadow=`0 0 0 1px ${rgba(cur,.5)},0 0 46px -14px ${cur}`;
+  renderScore();
+}
+function renderScore(){
+  scoreboard.innerHTML='';
+  for(let p=0;p<state.players;p++){
+    const col=COLORS[p].orb,chip=document.createElement('div');
+    chip.className='pchip'+(p===state.current&&!state.gameOver?' cur':'')+(!state.alive[p]?' dead':'');
+    chip.style.color=col;chip.style.borderColor=rgba(col,.45);chip.style.background=rgba(col,.10);
+    chip.style.boxShadow=(p===state.current&&!state.gameOver)?`0 0 0 1.5px ${col},0 0 18px -4px ${col}`:'none';
+    chip.innerHTML=`<span class="pdot" style="background:${col}"></span><span>${COLORS[p].name}</span><span class="you">${state.ai[p]?'AI':'You'}</span><span class="pscore">${ownsCount(p)}</span>`;
+    scoreboard.appendChild(chip);
+  }
+}
+function renderStatus(){status.innerHTML=state.status;}
+
+function onClick(i){
+  if(!state||state.busy||state.gameOver)return;
+  if(state.ai[state.current])return;
+  const cell=state.cells[i];
+  if(cell.isVoid||(cell.owner!=null&&cell.owner!==state.current)){
+    hexEls[i].classList.add('invalid');setTimeout(()=>hexEls[i].classList.remove('invalid'),320);return;
+  }
+  doMove(i);
+}
+async function doMove(i){
+  if(state.busy||state.gameOver)return;
+  state.busy=true;const mover=state.current,myGen=state.gen;
+  const cell=state.cells[i];cell.count++;cell.owner=mover;state.hasMoved[mover]=true;renderAll();
+  const res=await animateResolve(myGen);
+  if(myGen!==state.gen)return;
+  state.busy=false;finishMove(mover,res);
+}
+
+function cellCenter(i){return state.centers[i];}
+function spawnProjectiles(ex,dur){
+  for(const i of ex){
+    const src=cellCenter(i),owner=state.cells[i].owner;if(owner==null)continue;
+    const orb=COLORS[owner].orb;
+    for(const k of state.adj[i]){
+      if(state.cells[k].isVoid)continue;const dst=cellCenter(k);
+      const d=document.createElement('div');d.className='fly-orb';
+      d.style.background=orb;d.style.boxShadow='0 0 9px '+orb;
+      d.style.left=src.x+'px';d.style.top=src.y+'px';
+      d.style.transition='transform '+dur+'ms cubic-bezier(.4,.7,.4,1)';
+      board.appendChild(d);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{d.style.transform='translate('+(dst.x-src.x)+'px,'+(dst.y-src.y)+'px)';}));
+      setTimeout(()=>d.remove(),dur+220);
+    }
+  }
+}
+async function animateResolve(myGen){
+  let chain=0,collapses=0,guard=0;
+  while(guard++<100000){
+    if(myGen!==state.gen)return{chain,collapses};
+    if(distinctOwners(state.cells).size<=1)break;
+    const ex=findExploding(state.cells,state.adj);if(!ex.length)break;
+    chain+=ex.length;
+    const dur=Math.max(90,Math.round(state.delay*0.6));
+    const before=state.cells.map(c=>({o:c.owner,n:c.count}));
+    ex.forEach(i=>hexEls[i].classList.add('boom'));
+    await delay(Math.round(state.delay*0.5));if(myGen!==state.gen)return{chain,collapses};
+    spawnProjectiles(ex,dur);
+    await delay(dur+30);if(myGen!==state.gen)return{chain,collapses};
+    ex.forEach(i=>hexEls[i].classList.remove('boom'));
+    collapses+=applyWave(state.cells,state.adj,state.crackLimit,state.capture,ex);
+    renderAll();
+    // clash legibility: flag captures vs repelled hits
+    for(let i=0;i<state.cells.length;i++){
+      const b=before[i],a=state.cells[i];if(a.isVoid)continue;
+      if(b.o!=null&&a.o!=null&&b.o!==a.o)hexEls[i].classList.add('cap');
+      else if(b.o!=null&&a.o===b.o&&a.n<b.n)hexEls[i].classList.add('block');
+    }
+    await delay(Math.round(state.delay*0.34));
+    hexEls.forEach(e=>e.classList.remove('cap','block'));
+  }
+  return{chain,collapses};
+}
+
+function finishMove(mover,res){
+  const nm=COLORS[mover].name;
+  if(res.chain>0){
+    let s=`<b>${nm}</b> triggered a <b>${res.chain}-burst</b> chain`;
+    if(res.collapses>0)s+=` · <b>${res.collapses}</b> hex${res.collapses>1?'es':''} collapsed`;
+    state.status=s+'.';
+  }else state.status=`<b>${nm}</b> placed an orb.`;
+  for(let p=0;p<state.players;p++)if(state.hasMoved[p]&&ownsCount(p)===0)state.alive[p]=false;
+  const everyone=state.hasMoved.every(Boolean),aliveMoved=[];
+  for(let p=0;p<state.players;p++)if(state.hasMoved[p]&&ownsCount(p)>0)aliveMoved.push(p);
+  if(everyone&&aliveMoved.length<=1){
+    state.gameOver=true;state.winner=aliveMoved.length===1?aliveMoved[0]:mover;
+    renderAll();renderStatus();showBanner();return;
+  }
+  advanceTurn();renderAll();renderStatus();
+  if(!state.gameOver&&state.ai[state.current])scheduleAI();
+}
+function advanceTurn(){
+  let g=0;
+  do{state.current=(state.current+1)%state.players;g++;
+    const skip=state.hasMoved[state.current]&&ownsCount(state.current)===0;
+    if(!skip)break;
+  }while(g<state.players*2);
+}
+function scheduleAI(){
+  const myGen=state.gen;
+  state.status=`<b>${COLORS[state.current].name}</b> (AI) is thinking…`;renderStatus();
+  setTimeout(()=>{
+    if(myGen!==state.gen||state.gameOver||state.busy)return;
+    const i=aiChoose();
+    if(i==null){advanceTurn();renderAll();if(state.ai[state.current])scheduleAI();return;}
+    doMove(i);
+  },360);
+}
+function aiChoose(){
+  const me=state.current;let best=null,bestScore=-1e9;
+  for(let i=0;i<state.cells.length;i++){
+    const cell=state.cells[i];if(cell.isVoid)continue;if(cell.owner!=null&&cell.owner!==me)continue;
+    const sim=state.cells.map(c=>({...c}));sim[i].count++;sim[i].owner=me;
+    resolvePure(sim,state.adj,state.crackLimit,state.capture);
+    let mine=0,others=0,enemyCells=0;
+    for(const c of sim)if(c.count>0){if(c.owner===me)mine+=c.count;else{others+=c.count;enemyCells++;}}
+    let score=(mine-others)*2-enemyCells*0.5+Math.random()*0.8;
+    if(others===0)score+=1000;
+    if(score>bestScore){bestScore=score;best=i;}
+  }
+  return best;
+}
+function showBanner(){
+  const w=state.winner;bannerTitle.textContent=`${COLORS[w].name} wins`;
+  bannerTitle.style.color=COLORS[w].orb;bannerTitle.style.textShadow=`0 0 26px ${rgba(COLORS[w].orb,.7)}`;
+  bannerSub.textContent='Last color with orbs on the board.';banner.classList.add('show');
+}
+function delay(ms){return new Promise(r=>setTimeout(r,ms));}
+
+/* ---------- controls ---------- */
+const board=document.getElementById('board'),banner=document.getElementById('banner');
+const bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub');
+const scoreboard=document.getElementById('scoreboard'),status=document.getElementById('status');
+function markSeg(g){document.querySelectorAll(`.seg[data-group="${g}"] button`).forEach(b=>b.classList.toggle('active',b.dataset.v===String(settings[g])));}
+function initSegs(){
+  document.querySelectorAll('.seg').forEach(seg=>{
+    const g=seg.dataset.group;
+    seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+      settings[g]=(g==='players')?parseInt(b.dataset.v,10):b.dataset.v;markSeg(g);
+      if(g==='players')renderSeats();
+      if(g==='speed'&&state)state.delay=SPEED[settings.speed];
+      if(g==='capture'&&state&&!state.busy)state.capture=settings.capture; // applies next resolution
+    }));
+    markSeg(g);
+  });
+}
+function renderSeats(){
+  const host=document.getElementById('seats');host.innerHTML='';
+  for(let p=0;p<settings.players;p++){
+    if(settings.seats[p]===undefined)settings.seats[p]=false;
+    const s=document.createElement('div');s.className='seat';
+    const paint=()=>{s.innerHTML=`<span class="dot" style="background:${COLORS[p].orb}"></span><b>${COLORS[p].name}</b><span class="role">${settings.seats[p]?'AI':'Human'}</span>`;};
+    paint();
+    s.addEventListener('click',()=>{settings.seats[p]=!settings.seats[p];paint();
+      if(state&&p<state.players){state.ai[p]=settings.seats[p];renderScore();if(!state.busy&&!state.gameOver&&state.ai[state.current])scheduleAI();}});
+    host.appendChild(s);
+  }
+}
+// scale the board to fit any screen (iPhone portrait → iPad landscape)
+function fitBoard(){
+  if(!state)return;
+  const wrap=document.querySelector('.board-wrap');
+  wrap.style.height='auto';board.style.transform='none';
+  const top=board.getBoundingClientRect().top;
+  const availW=document.querySelector('.wrap').clientWidth-6;
+  const availH=window.innerHeight-top-64;
+  let s=Math.min(availW/state.W, availH/state.H);
+  if(!isFinite(s)||s<=0)s=1;
+  s=Math.max(0.4,Math.min(s,2.6));
+  board.style.transformOrigin='top center';
+  board.style.transform='scale('+s+')';
+  wrap.style.height=(state.H*s)+'px';
+}
+let fitT=null;
+window.addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fitBoard,80);});
+window.addEventListener('orientationchange',()=>setTimeout(fitBoard,220));
+
+document.getElementById('newGame').addEventListener('click',newGame);
+document.getElementById('bannerBtn').addEventListener('click',newGame);
+initSegs();renderSeats();newGame();
+</script>
+</body>
+</html>
