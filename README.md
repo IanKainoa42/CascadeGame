@@ -7,7 +7,6 @@ An abstract chain-reaction strategy game. Drop an orb, trigger a cascade across 
 - `prototypes/` — standalone HTML, open in any browser
   - `cascade.html` — original square-grid chain reaction
   - `cascade-hex.html` — hex board + the "clash" capture rule (overpower a cell to take it)
-  - `cascade-cube.html` — true 3D Rubik's-cube board: chain reactions wrap around the edges, and you (or the environment) can twist faces
 - `app/` — Capacitor project for the universal **iPhone + iPad** app
   - `app/www/index.html` — the game, tuned for touch / safe areas / any screen
   - `app/README.md` — full build + App Store submission guide (requires a Mac with Xcode 26+)
