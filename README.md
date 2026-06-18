@@ -22,3 +22,10 @@ A cell bursts when its orbs reach its number of open neighbors, sending one orb 
 ## Build the iOS app
 
 See `app/README.md`.
+
+## More prototypes (beyond Cascade)
+
+This repo also collects other game experiments:
+
+- `prototypes/splat-commander.html` — **SPLAT: Arena Commander** — turn-based squad paintball tactics. Unit classes (Trooper / Scout / Marksman / Anchor), randomized bunkers, squad cohesion (formation vs. lone-wolf), fog of war with shared vision, directional cover, hit-probability, and overwatch reaction fire. Solo vs. AI; 1v1 up to 4-way free-for-all. Right-click to ping intel.
+- `prototypes/warlord.html` — **WARLORD** — a hexagonal war-game: capture the enemy Warlord, with a shockwave that ripples out from every kill. Full rules in `design/WARLORD.md`.

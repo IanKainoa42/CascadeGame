@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>SPLAT — Arena Commander</title>
+<style>
+  :root{--bg:#080c18;--panel:#0e1426;--panel2:#131b30;--ink:#e8edf9;--muted:#8e9ab8;--line:rgba(255,255,255,.08)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:radial-gradient(1200px 700px at 18% -10%,#11203f 0%,transparent 55%),
+       radial-gradient(1000px 600px at 112% 8%,#241033 0%,transparent 50%),var(--bg);
+    color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;
+    display:flex;justify-content:center;padding:18px 12px 36px;-webkit-user-select:none;user-select:none}
+  .wrap{width:100%;max-width:860px}
+  header.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{font-size:24px;letter-spacing:.26em;margin:0;font-weight:800;
+     background:linear-gradient(90deg,#22d3ee,#f5b53d 50%,#fb7185);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--muted);font-size:12.5px}
+  .controls{display:flex;flex-wrap:wrap;gap:9px 14px;align-items:center;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin:12px 0 8px}
+  .group{display:flex;align-items:center;gap:7px}
+  .group>label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+  .seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:9px;overflow:hidden;flex-wrap:wrap}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.active{background:linear-gradient(180deg,#243152,#1a2440);color:#fff;font-weight:600}
+  .btn{appearance:none;border:0;border-radius:9px;cursor:pointer;color:#06121f;font:inherit;font-weight:700;font-size:13px;padding:8px 14px;background:linear-gradient(180deg,#5ee0f0,#22d3ee)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:#cfd8ef;font-weight:600}
+  .btn.ow{background:linear-gradient(180deg,#ffd56a,#f5b53d)}
+  .btn:disabled{opacity:.4;cursor:default}
+  .turnbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+  .roster{display:flex;gap:6px;flex-wrap:wrap}
+  .team{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12.5px}
+  .team .dot{width:9px;height:9px;border-radius:50%}.team.cur{box-shadow:0 0 0 1.5px currentColor}
+  .pips{display:flex;gap:3px}.pip{width:7px;height:7px;border-radius:50%}.pip.out{opacity:.2}
+  .stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0a1020;box-shadow:0 14px 40px -18px #000}
+  canvas{display:block;width:100%;height:auto;cursor:pointer}
+  .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;background:rgba(6,10,20,.72);backdrop-filter:blur(2px);z-index:20}
+  .banner.show{display:flex}.banner h2{margin:0;font-size:28px}.banner p{margin:0;color:var(--muted)}
+  .status{min-height:1.4em;margin:10px 2px 0;color:#cfd8ef;font-size:13.5px}.status b{color:#fff}
+  .status .lw{color:#ffb347;font-weight:700}.status .inf{color:#7fe0ff;font-weight:700}
+  details.help{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 16px}
+  details.help summary{cursor:pointer;padding:11px 0;font-weight:600;color:#dbe3f6;list-style:none}
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::before{content:"▸ ";color:var(--muted)}details.help[open] summary::before{content:"▾ "}
+  .help h4{margin:.6em 0 .2em;color:#fff;font-size:13px}
+  .guide{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:.2em 0 .8em;font-size:13px;color:#c4cee6}
+  .guide .pc{font-weight:700;color:#fff;white-space:nowrap}
+  .help p{color:#c4cee6;font-size:13px;margin:.3em 0}
+  footer{color:var(--muted);font-size:12px;margin-top:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1>SPLAT</h1><span class="tag">arena commander · cover, odds &amp; line of sight · right-click to ping</span></header>
+
+  <div class="controls">
+    <div class="group"><label>Battle</label><div class="seg" data-group="mode">
+      <button data-v="1v1">1v1</button><button data-v="2v2">2v2</button><button data-v="3v3">3v3</button>
+      <button data-v="4v4">4v4</button><button data-v="ffa3">FFA ×3</button><button data-v="ffa4">FFA ×4</button>
+    </div></div>
+    <button class="btn" id="newGame">New battle</button>
+  </div>
+
+  <div class="turnbar">
+    <div class="roster" id="roster"></div>
+    <button class="btn ow" id="overwatch" style="margin-left:auto" disabled>Overwatch ⊙</button>
+    <button class="btn ghost" id="endTurn">End turn ⏎</button>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="720" height="480"></canvas>
+    <div class="banner" id="banner"><h2 id="bannerTitle">—</h2><p id="bannerSub"></p><button class="btn" id="bannerBtn">New battle</button></div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <details class="help">
+    <summary>How combat works</summary>
+    <h4>Each trooper, each turn: one move + one action (shoot or Overwatch)</h4>
+    <p>Click a trooper → <b style="color:#7fd7ff">blue</b> = move, <b style="color:#ff5a5a">red rings</b> = targets you can shoot, each showing a <b>hit %</b>. Shots are a <b>dice roll</b> — nothing is guaranteed.</p>
+    <h4>The odds</h4>
+    <p><b>Range</b> — accuracy drops the farther you shoot (Marksman barely cares; everyone else does). <b>Cover</b> — a target with a bunker between you and them is <b>hard to hit</b> (peeking out). <b>Flank</b> — come at them from an open side and cover doesn't help them. <b>Move &amp; shoot</b> costs accuracy (snipers most of all). <b>Lone Wolves</b> are easier to hit; troopers in formation get covering fire.</p>
+    <h4>Overwatch (the anti-rush)</h4>
+    <p>End a trooper's turn on <b>Overwatch ⊙</b> and it watches its sightline. Any enemy that <b>moves through it</b> next turn eats a reaction shot — so charging across open ground gets you lit up. Move <b>cover to cover</b>.</p>
+    <h4>Sight &amp; comms</h4>
+    <p>Fog hides un-spotted enemies (last seen = <b>?</b>); vision is shared, so a Scout spots for the Marksman. <b>Right-click any tile</b> to drop a ping — red “enemy here”, green “clear” — to mark intel as you scout.</p>
+    <div class="guide">
+      <span class="pc">T · Trooper</span><span>move 4 · range 7 · vision 7 · acc 74</span>
+      <span class="pc">S · Scout</span><span>move 6 · range 5 · vision 9 · acc 70 — eyes &amp; flanker</span>
+      <span class="pc">M · Marksman</span><span>move 2 · range 11 · vision 6 · acc 88, low range-falloff — deadly if it holds still</span>
+      <span class="pc">A · Anchor</span><span>move 3 · range 6 · vision 6 · acc 72 — anchors formation</span>
+    </div>
+  </details>
+
+  <footer>Position beats speed. Scout the corners, hold the lanes, flank for the kill.</footer>
+</div>
+
+<script>
+/* ============================================================
+   SPLAT — Arena Commander (cover · odds · overwatch · LOS)
+   ============================================================ */
+const TEAMS=[{c:'#22d3ee',n:'Blue'},{c:'#fb7185',n:'Red'},{c:'#f5b53d',n:'Gold'},{c:'#4ade80',n:'Green'}];
+const COLS=18,ROWS=12,TILE=40;
+const DIRS8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const CLASSES={
+  trooper:{name:'Trooper',code:'T',move:4,range:7,vision:7,acc:74,falloff:6},
+  scout:  {name:'Scout',  code:'S',move:6,range:5,vision:9,acc:70,falloff:7},
+  marksman:{name:'Marksman',code:'M',move:2,range:11,vision:6,acc:88,falloff:2},
+  anchor: {name:'Anchor', code:'A',move:3,range:6,vision:6,acc:72,falloff:6,aura:3},
+};
+const COH=2, LONE_RANGE=2, LONE_MOVE=1, LONE_VIS=1;
+const COVER_PEN=35, FLANK_BONUS=10, MOVE_PEN=12, MOVE_PEN_SNIPER=26, LONE_VULN=12, FORM_DEF=8, REACT_PEN=12;
+
+/* ----- SIM BLOCK (copied verbatim into the node test) ----- */
+const key=(c,r)=>c+','+r;
+const inB=(c,r)=>c>=0&&c<COLS&&r>=0&&r<ROWS;
+const cheb=(a,b)=>Math.max(Math.abs(a.c-b.c),Math.abs(a.r-b.r));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function genWalls(){
+  const W=new Set(); const shapes=[[[0,0]],[[0,0],[1,0]],[[0,0],[0,1]],[[0,0],[1,0],[0,1]],[[0,0],[1,0],[1,1]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]]];
+  const n=7+Math.floor(Math.random()*4); let count=0,guard=0;
+  while(count<n&&guard++<200){
+    const c=1+Math.floor(Math.random()*(COLS-2)), r=1+Math.floor(Math.random()*Math.ceil(ROWS/2));
+    const sh=shapes[Math.floor(Math.random()*shapes.length)];
+    const tiles=sh.map(([dc,dr])=>[c+dc,r+dr]); if(tiles.some(([tc,tr])=>!inB(tc,tr)))continue;
+    for(const [tc,tr] of tiles){W.add(key(tc,tr));W.add(key(COLS-1-tc,ROWS-1-tr));} count++;
+  }
+  return W;
+}
+function unitAt(s,c,r){return s.units.find(u=>u.alive&&u.c===c&&u.r===r)||null;}
+function inFormAt(s,team,c,r,ignore){
+  for(const a of s.units){ if(!a.alive||a.team!==team||a===ignore)continue;
+    const d=Math.max(Math.abs(c-a.c),Math.abs(r-a.r));
+    if(d<=COH)return true; if(a.cls==='anchor'&&d<=CLASSES.anchor.aura)return true; }
+  return false;
+}
+const inForm=(s,u)=>inFormAt(s,u.team,u.c,u.r,u);
+const visR=(s,u)=>CLASSES[u.cls].vision+(inForm(s,u)?0:LONE_VIS);
+const effMove=(s,u)=>CLASSES[u.cls].move+(inForm(s,u)?0:LONE_MOVE);
+function reachable(s,u){
+  const budget=effMove(s,u); const seen={[key(u.c,u.r)]:{c:u.c,r:u.r,d:0,prev:null}}; let frontier=[{c:u.c,r:u.r,d:0}];
+  while(frontier.length){const nf=[];
+    for(const t of frontier){ if(t.d>=budget)continue;
+      for(const [dc,dr] of DIRS8){const c=t.c+dc,r=t.r+dr;
+        if(!inB(c,r)||s.walls.has(key(c,r)))continue;
+        if(dc!==0&&dr!==0&&s.walls.has(key(t.c+dc,t.r))&&s.walls.has(key(t.c,t.r+dr)))continue;
+        const occ=unitAt(s,c,r); if(occ&&occ!==u)continue;
+        const k=key(c,r); if(seen[k]&&seen[k].d<=t.d+1)continue;
+        seen[k]={c,r,d:t.d+1,prev:key(t.c,t.r)}; nf.push({c,r,d:t.d+1});}}
+    frontier=nf;}
+  return seen;
+}
+function pathTo(seen,c,r){const out=[];let k=key(c,r);while(k){const n=seen[k];out.unshift({c:n.c,r:n.r});k=n.prev;}return out;}
+function enemyDistField(s,team){
+  const dist={},q=[];
+  for(const u of s.units)if(u.alive&&u.team!==team){const k=key(u.c,u.r);if(!(k in dist)){dist[k]=0;q.push({c:u.c,r:u.r});}}
+  let qi=0;
+  while(qi<q.length){const t=q[qi++],dk=dist[key(t.c,t.r)];
+    for(const [dc,dr] of DIRS8){const c=t.c+dc,r=t.r+dr;if(!inB(c,r)||s.walls.has(key(c,r)))continue;
+      if(dc!==0&&dr!==0&&s.walls.has(key(t.c+dc,t.r))&&s.walls.has(key(t.c,t.r+dr)))continue;
+      const k=key(c,r);if(k in dist)continue;dist[k]=dk+1;q.push({c,r});}}
+  return dist;
+}
+function los(s,c1,r1,c2,r2){const x1=c1+.5,y1=r1+.5,x2=c2+.5,y2=r2+.5;const steps=Math.ceil(Math.hypot(x2-x1,y2-y1)/0.2);
+  for(let i=1;i<steps;i++){const x=x1+(x2-x1)*i/steps,y=y1+(y2-y1)*i/steps;const c=Math.floor(x),r=Math.floor(y);
+    if((c===c1&&r===r1)||(c===c2&&r===r2))continue; if(s.walls.has(key(c,r)))return false;}return true;}
+function teamSeesFrom(s,team,t,mover,mc,mr){
+  for(const a of s.units){ if(!a.alive||a.team!==team)continue;
+    const ac=(a===mover)?mc:a.c, ar=(a===mover)?mr:a.r;
+    if(Math.max(Math.abs(ac-t.c),Math.abs(ar-t.r))<=visR(s,a) && los(s,ac,ar,t.c,t.r))return true; }
+  return false;
+}
+function adjWall(s,c,r){for(const [dc,dr] of DIRS8)if(s.walls.has(key(c+dc,r+dr)))return true;return false;}
+function coverVs(s,t,sc,sr){ // is target t in cover from a shooter at (sc,sr)? (wall on the side facing the shooter)
+  const dc=Math.sign(sc-t.c), dr=Math.sign(sr-t.r); if(dc===0&&dr===0)return false;
+  const dirs=[]; if(dc!==0&&dr!==0){dirs.push([dc,dr],[dc,0],[0,dr]);} else if(dc!==0)dirs.push([dc,0]); else dirs.push([0,dr]);
+  for(const [ac,ar] of dirs) if(s.walls.has(key(t.c+ac,t.r+ar))) return true;
+  return false;
+}
+function hitChance(s,u,sc,sr,t,moved,reaction){
+  const C=CLASSES[u.cls];
+  let acc=C.acc - Math.max(0,Math.max(Math.abs(sc-t.c),Math.abs(sr-t.r))-1)*C.falloff;
+  if(!s.suddenDeath){
+    if(coverVs(s,t,sc,sr))acc-=COVER_PEN; else acc+=FLANK_BONUS;
+    if(moved)acc-=(u.cls==='marksman'?MOVE_PEN_SNIPER:MOVE_PEN);
+    if(!inFormAt(s,t.team,t.c,t.r,t))acc+=LONE_VULN; else acc-=FORM_DEF;
+  }
+  if(reaction)acc-=REACT_PEN;
+  if(s.suddenDeath)acc=Math.max(acc,85);
+  return clamp(Math.round(acc),5,95);
+}
+function canFireFrom(s,u,c,r,t){
+  if(!t.alive||t.team===u.team)return false;
+  if(!teamSeesFrom(s,u.team,t,u,c,r))return false;
+  const d=Math.max(Math.abs(c-t.c),Math.abs(r-t.r));
+  const range=CLASSES[u.cls].range+(!inFormAt(s,u.team,c,r,u)?LONE_RANGE:0);
+  if(d>range)return false;
+  if(d>1 && !los(s,c,r,t.c,t.r))return false;
+  return true;
+}
+const canFire=(s,u,t)=>canFireFrom(s,u,u.c,u.r,t);
+function fireableFrom(s,u,c,r,moved){const out=[];for(const t of s.units)if(t.alive&&t.team!==u.team&&canFireFrom(s,u,c,r,t))out.push({t,pct:hitChance(s,u,c,r,t,moved,false)});return out;}
+function pushTracer(s,fc,fr,tc,tr,team,hit){s.tracers.push({fc,fr,tc,tr,team,hit,life:1});if(s.tracers.length>40)s.tracers.shift();}
+function doShot(s,u,t,sc,sr,moved,reaction){
+  const pct=hitChance(s,u,sc,sr,t,moved,reaction);
+  const hit=Math.random()*100<pct;
+  pushTracer(s,sc,sr,t.c,t.r,u.team,hit);
+  if(hit){ t.alive=false; s.splats.push({c:t.c,r:t.r,team:u.team,big:true}); s.lastKill=(s.turnCount||0); s.suddenDeath=false; }
+  else { s.splats.push({c:t.c,r:t.r,team:u.team,miss:true,ox:(Math.random()-.5),oy:(Math.random()-.5)}); }
+  if(s.splats.length>120)s.splats.splice(0,s.splats.length-120);
+  if(!reaction)u.fired=true;
+  return {hit,pct};
+}
+function resolveMove(s,u,path){
+  if(path.length>1)u.moved=true;
+  const traveled=[{c:path[0].c,r:path[0].r}];
+  for(let i=1;i<path.length;i++){
+    u.c=path[i].c;u.r=path[i].r; traveled.push({c:u.c,r:u.r});
+    for(const w of s.units){ if(!w.alive||w.team===u.team||!w.overwatch)continue;
+      if(!canFireFrom(s,w,w.c,w.r,u))continue;
+      const res=doShot(s,w,u,w.c,w.r,false,true); w.overwatch=false; w._ls={c:w.c,r:w.r};
+      if(res.hit){ return {traveled,eliminated:true,reactor:w}; }
+    }
+  }
+  return {traveled,eliminated:false};
+}
+function setOverwatch(s,u){u.overwatch=true;u.moved=true;u.fired=true;}
+function teamsAlive(s){const set=new Set();for(const u of s.units)if(u.alive)set.add(u.team);return set;}
+function startTeamTurn(s,team){s.turnCount=(s.turnCount||0)+1;s.suddenDeath=(s.turnCount-(s.lastKill||0))>16;
+  for(const u of s.units)if(u.team===team){u.moved=false;u.fired=false;u.overwatch=false;}}
+function aliveTeamsList(s){return [...teamsAlive(s)].sort((a,b)=>a-b);}
+function nextTeam(s,from){const al=aliveTeamsList(s);if(al.length<=1)return al[0];const i=al.indexOf(from);return al[(i+1)%al.length];}
+function rosterFor(numTeams,perTeam,team){if(perTeam===1){const cyc=['scout','marksman','trooper','anchor'];return [cyc[team%cyc.length]];}return ['trooper','scout','marksman','anchor'].slice(0,perTeam);}
+function createState(numTeams,perTeam){
+  const s={cols:COLS,rows:ROWS,walls:genWalls(),units:[],splats:[],tracers:[],pings:{},numTeams,turnTeam:0,over:false,winner:null};
+  let id=0;const cenC=(COLS-1)/2,cenR=(ROWS-1)/2;
+  for(let t=0;t<numTeams;t++){
+    const ang=-Math.PI/2+2*Math.PI*t/numTeams;
+    let ac=Math.round(cenC+Math.cos(ang)*7.2), ar=Math.round(cenR+Math.sin(ang)*4.6);
+    ac=clamp(ac,1,COLS-2); ar=clamp(ar,1,ROWS-2);
+    for(let dc=-1;dc<=1;dc++)for(let dr=-1;dr<=1;dr++)s.walls.delete(key(ac+dc,ar+dr));
+    const roster=rosterFor(numTeams,perTeam,t); const tried=new Set(); let ring=0,n=0;
+    while(n<perTeam&&ring<9){
+      for(let dc=-ring;dc<=ring&&n<perTeam;dc++)for(let dr=-ring;dr<=ring&&n<perTeam;dr++){
+        if(Math.max(Math.abs(dc),Math.abs(dr))!==ring)continue;
+        const c=ac+dc,r=ar+dr,k=key(c,r);if(tried.has(k))continue;tried.add(k);
+        if(!inB(c,r)||s.walls.has(k)||unitAt(s,c,r))continue;
+        s.units.push({id:id++,team:t,cls:roster[n],c,r,alive:true,moved:false,fired:false,overwatch:false});n++;
+      }
+      ring++;
+    }
+  }
+  startTeamTurn(s,0);
+  return s;
+}
+function aiPlanUnit(s,u){
+  const seen=reachable(s,u), field=enemyDistField(s,u.team);
+  let best=null,bestScore=-1e9,bestTarget=null,bestPct=0;
+  for(const k in seen){const t=seen[k];const moved=!(t.c===u.c&&t.r===u.r);
+    let tgt=null,tpct=0;
+    for(const e of s.units){ if(!e.alive||e.team===u.team)continue; if(!canFireFrom(s,u,t.c,t.r,e))continue;
+      const pct=hitChance(s,u,t.c,t.r,e,moved,false); if(pct>tpct){tpct=pct;tgt=e;} }
+    let score;
+    if(tgt) score=300+tpct-cheb({c:t.c,r:t.r},tgt);
+    else score=-((field[k]!==undefined?field[k]:999))*4+(adjWall(s,t.c,t.r)?6:0)+(inFormAt(s,u.team,t.c,t.r,u)?2:0);
+    score+=Math.random()*3;
+    if(score>bestScore){bestScore=score;best=t;bestTarget=tgt;bestPct=tpct;}}
+  let overwatch=false;
+  if((!bestTarget||bestPct<35)&&!s.suddenDeath){ const fld=field[key(best.c,best.r)]; if(fld!==undefined&&fld<=7&&Math.random()<0.6)overwatch=true; }
+  return {dest:best,path:best?pathTo(seen,best.c,best.r):[{c:u.c,r:u.r}],target:bestTarget,pct:bestPct,overwatch};
+}
+/* ----- END SIM BLOCK ----- */
+
+/* ===================== rendering + interaction ===================== */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const rosterEl=document.getElementById('roster'),statusEl=document.getElementById('status');
+const banner=document.getElementById('banner'),bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub'),owBtn=document.getElementById('overwatch');
+const MODES={'1v1':[2,1],'2v2':[2,2],'3v3':[2,3],'4v4':[2,4],'ffa3':[3,1],'ffa4':[4,1]};
+let settings={mode:'3v3'}, S=null, sel=null, moveTiles=null, fireTiles=[], busy=false, anims=[], gen=0;
+const isHuman=team=>team===0;
+
+function newGame(){
+  const [nt,pt]=MODES[settings.mode];
+  S=createState(nt,pt); sel=null;moveTiles=null;fireTiles=[];busy=false;anims=[];gen++;
+  banner.classList.remove('show');
+  S.units.forEach(u=>{u.rx=u.c;u.ry=u.r;u._seen0=(u.team===0);u._ls=null;});
+  setStatus(yourTurnMsg()); renderRoster(); updateOwBtn();
+}
+function setStatus(h){statusEl.innerHTML=h;}
+function yourTurnMsg(){const left=S.units.filter(u=>u.team===S.turnTeam&&u.alive&&!(u.moved&&u.fired)).length;
+  const sd=S.suddenDeath?'<b style="color:#ffb347">⚠ Standoff broken — cover gives no shelter now. </b>':'';
+  return sd+`<b>${TEAMS[S.turnTeam].n}</b> — ${left} trooper${left!==1?'s':''} to act. Click one. <span style="color:#8e9ab8">(right-click = ping)</span>`;}
+function renderRoster(){
+  rosterEl.innerHTML='';
+  for(let t=0;t<S.numTeams;t++){const ps=S.units.filter(u=>u.team===t);
+    const el=document.createElement('div');el.className='team'+(t===S.turnTeam&&!S.over?' cur':'');el.style.color=TEAMS[t].c;el.style.borderColor=TEAMS[t].c+'55';
+    let pips='';for(const u of ps)pips+=`<span class="pip${u.alive?'':' out'}" style="background:${TEAMS[t].c}"></span>`;
+    el.innerHTML=`<span class="dot" style="background:${TEAMS[t].c}"></span><b>${TEAMS[t].n}${t===0?' (you)':''}</b><span class="pips">${pips}</span>`;
+    rosterEl.appendChild(el);}
+}
+function updateOwBtn(){owBtn.disabled=!(sel&&!busy&&!S.over&&isHuman(S.turnTeam)&&sel.alive&&!sel.fired&&!sel.overwatch);}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function shade(hex,a){const n=parseInt(hex.slice(1),16);const cl=v=>Math.max(0,Math.min(255,v));return`rgb(${cl((n>>16)+a)},${cl(((n>>8)&255)+a)},${cl((n&255)+a)})`;}
+function computeVisible(team){const vis=new Set();
+  for(const u of S.units){ if(!u.alive||u.team!==team)continue; const V=visR(S,u);
+    for(let dc=-V;dc<=V;dc++)for(let dr=-V;dr<=V;dr++){ if(Math.max(Math.abs(dc),Math.abs(dr))>V)continue;
+      const c=u.c+dc,r=u.r+dr; if(!inB(c,r))continue; if(los(S,u.c,u.r,c,r))vis.add(key(c,r)); } }
+  return vis;}
+function draw(){
+  const W=COLS*TILE,H=ROWS*TILE;
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#13301e');g.addColorStop(1,'#0d2215');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(255,255,255,.04)';ctx.lineWidth=1;
+  for(let c=0;c<=COLS;c++){ctx.beginPath();ctx.moveTo(c*TILE,0);ctx.lineTo(c*TILE,H);ctx.stroke();}
+  for(let r=0;r<=ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*TILE);ctx.lineTo(W,r*TILE);ctx.stroke();}
+  for(const sp of S.splats){const x=(sp.c+.5+(sp.ox||0))*TILE,y=(sp.r+.5+(sp.oy||0))*TILE;ctx.fillStyle=TEAMS[sp.team].c;ctx.globalAlpha=sp.miss?.28:.5;
+    const R=sp.big?11:6;for(let k=0;k<(sp.big?6:3);k++){const a=k/6*7+sp.c;ctx.beginPath();ctx.arc(x+Math.cos(a)*R,y+Math.sin(a)*R,R*.45,0,7);ctx.fill();}
+    ctx.beginPath();ctx.arc(x,y,R*.7,0,7);ctx.fill();ctx.globalAlpha=1;}
+  for(const k of S.walls){const [c,r]=k.split(',').map(Number);const x=c*TILE,y=r*TILE;
+    ctx.fillStyle='rgba(0,0,0,.4)';roundRect(x+4,y+6,TILE-2,TILE-2,7);ctx.fill();
+    const gg=ctx.createLinearGradient(0,y,0,y+TILE);gg.addColorStop(0,'#3c4a69');gg.addColorStop(1,'#28324b');ctx.fillStyle=gg;roundRect(x+1,y+1,TILE-2,TILE-2,7);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.10)';roundRect(x+4,y+4,TILE-8,11,5);ctx.fill();}
+  const seen=computeVisible(0);
+  ctx.fillStyle='rgba(4,8,16,.52)';
+  for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++)if(!seen.has(key(c,r)))ctx.fillRect(c*TILE,r*TILE,TILE,TILE);
+  for(const u of S.units){if(u.team===0)continue; if(u.alive&&seen.has(key(u.c,u.r))){u._seen0=true;u._ls={c:u.c,r:u.r};} else u._seen0=false;}
+  const shown=u=>u.alive&&(u.team===0||u._seen0);
+  // pings
+  for(const k in S.pings){const [c,r]=k.split(',').map(Number);const x=c*TILE+TILE/2,y=r*TILE+TILE/2;
+    if(S.pings[k]==='enemy'){ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.moveTo(x,y-11);ctx.lineTo(x+10,y+8);ctx.lineTo(x-10,y+8);ctx.closePath();ctx.globalAlpha=.85;ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#2a0a0a';ctx.font='700 12px ui-sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('!',x,y+2);}
+    else{ctx.strokeStyle='#4ade80';ctx.lineWidth=3;ctx.globalAlpha=.85;ctx.beginPath();ctx.moveTo(x-8,y);ctx.lineTo(x-2,y+7);ctx.lineTo(x+9,y-8);ctx.stroke();ctx.globalAlpha=1;}}
+  if(moveTiles){ctx.fillStyle='rgba(90,200,255,.20)';ctx.strokeStyle='rgba(120,215,255,.55)';ctx.lineWidth=1.5;
+    for(const k in moveTiles){const t=moveTiles[k];if(t.c===sel.c&&t.r===sel.r)continue;roundRect(t.c*TILE+4,t.r*TILE+4,TILE-8,TILE-8,6);ctx.fill();ctx.stroke();}}
+  for(let i=0;i<S.units.length;i++)for(let j=i+1;j<S.units.length;j++){const a=S.units[i],b=S.units[j];
+    if(!shown(a)||!shown(b)||a.team!==b.team)continue; if(cheb(a,b)>COH)continue;
+    ctx.strokeStyle=TEAMS[a.team].c;ctx.globalAlpha=.20;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(a.rx*TILE+TILE/2,a.ry*TILE+TILE/2);ctx.lineTo(b.rx*TILE+TILE/2,b.ry*TILE+TILE/2);ctx.stroke();ctx.globalAlpha=1;}
+  // fire targets w/ hit %
+  for(const f of fireTiles){const t=f.t,x=t.c*TILE+TILE/2,y=t.r*TILE+TILE/2;
+    ctx.strokeStyle='#ff5a5a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,TILE*0.46,0,7);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='700 12px ui-monospace,monospace';ctx.textAlign='center';ctx.textBaseline='bottom';
+    ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeText(f.pct+'%',x,y-TILE*0.42);ctx.fillText(f.pct+'%',x,y-TILE*0.42);}
+  // tracers
+  for(const tr of S.tracers){ctx.strokeStyle=tr.hit?TEAMS[tr.team].c:'rgba(255,255,255,.5)';ctx.globalAlpha=clamp(tr.life,0,1)*.9;ctx.lineWidth=tr.hit?3:1.5;
+    ctx.beginPath();ctx.moveTo((tr.fc+.5)*TILE,(tr.fr+.5)*TILE);ctx.lineTo((tr.tc+.5)*TILE,(tr.tr+.5)*TILE);ctx.stroke();ctx.globalAlpha=1;}
+  // last-seen ghosts
+  for(const u of S.units){if(u.team===0||!u.alive||u._seen0||!u._ls)continue;
+    const x=u._ls.c*TILE+TILE/2,y=u._ls.r*TILE+TILE/2,R=TILE*0.3;
+    ctx.globalAlpha=.3;ctx.fillStyle=TEAMS[u.team].c;ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fill();
+    ctx.globalAlpha=.7;ctx.fillStyle='#0b1220';ctx.font='700 '+Math.round(R*0.95)+'px ui-monospace,monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',x,y);ctx.globalAlpha=1;}
+  // units
+  for(const u of S.units){if(!u.alive)continue; if(u.team!==0&&!u._seen0)continue;
+    const x=u.rx*TILE+TILE/2,y=u.ry*TILE+TILE/2,R=TILE*0.36;
+    const lone=!inForm(S,u);
+    ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x+2,y+5,R*1.05,R*.7,0,0,7);ctx.fill();
+    if(u.overwatch){ctx.strokeStyle='#ffd56a';ctx.globalAlpha=.85;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,R+7,-0.9,0.9);ctx.stroke();ctx.beginPath();ctx.arc(x,y,R+7,Math.PI-0.9,Math.PI+0.9);ctx.stroke();ctx.globalAlpha=1;}
+    const bg=ctx.createRadialGradient(x-4,y-5,2,x,y,R);bg.addColorStop(0,'#fff');bg.addColorStop(.25,TEAMS[u.team].c);bg.addColorStop(1,shade(TEAMS[u.team].c,-34));
+    ctx.fillStyle=bg;ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.45)';ctx.lineWidth=1.5;ctx.stroke();
+    if(lone){ctx.strokeStyle='#ffb347';ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(x,y,R+3.5,0,7);ctx.stroke();ctx.setLineDash([]);}
+    ctx.fillStyle='#06222b';ctx.font='700 '+Math.round(R*0.95)+'px ui-monospace,monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(CLASSES[u.cls].code,x,y+0.5);
+    if(u.team===S.turnTeam&&!S.over&&isHuman(S.turnTeam)&&!(u.moved&&u.fired)){ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,R+6,0,7);ctx.stroke();}
+    if(sel&&sel.id===u.id){ctx.strokeStyle='#ffd56a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,R+6,0,7);ctx.stroke();}
+  }
+}
+function loop(){
+  if(S){for(const an of anims)an.t+=1/60;
+    anims=anims.filter(an=>{const p=Math.min(1,an.t/an.dur);const seg=p*(an.path.length-1);const i=Math.min(an.path.length-2,Math.floor(seg)),f=seg-i;
+      an.u.rx=an.path[i].c+(an.path[i+1].c-an.path[i].c)*f;an.u.ry=an.path[i].r+(an.path[i+1].r-an.path[i].r)*f;
+      if(p>=1){an.u.rx=an.path[an.path.length-1].c;an.u.ry=an.path[an.path.length-1].r;an.done&&an.done();return false;}return true;});
+    for(const tr of S.tracers)tr.life-=0.04; S.tracers=S.tracers.filter(tr=>tr.life>0);
+    draw();}
+  requestAnimationFrame(loop);
+}
+function animateMove(u,path){return new Promise(res=>{if(!path||path.length<2){res();return;}anims.push({u,path,t:0,dur:0.1*(path.length-1),done:res});});}
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---- player ---- */
+function tileFromEvent(e){const r=cv.getBoundingClientRect();const x=(e.clientX-r.left)*(COLS*TILE/r.width),y=(e.clientY-r.top)*(ROWS*TILE/r.height);return {c:Math.floor(x/TILE),r:Math.floor(y/TILE)};}
+cv.addEventListener('contextmenu',e=>{e.preventDefault();if(!S)return;const {c,r}=tileFromEvent(e);if(!inB(c,r))return;const k=key(c,r);
+  const cur=S.pings[k]; if(!cur)S.pings[k]='enemy'; else if(cur==='enemy')S.pings[k]='clear'; else delete S.pings[k];});
+cv.addEventListener('click',e=>{
+  if(!S||S.over||busy||!isHuman(S.turnTeam))return;
+  const {c,r}=tileFromEvent(e);if(!inB(c,r))return;
+  const u=unitAt(S,c,r);
+  if(sel){const ft=fireTiles.find(f=>f.t.c===c&&f.t.r===r);if(ft){playerFire(sel,ft.t,ft.pct);return;}}
+  if(sel&&!sel.moved&&moveTiles&&moveTiles[key(c,r)]&&!(c===sel.c&&r===sel.r)){playerMove(sel,c,r);return;}
+  if(u&&u.team===S.turnTeam){selectUnit(u);return;}
+  sel=null;moveTiles=null;fireTiles=[];updateOwBtn();setStatus(yourTurnMsg());
+});
+function unitLine(u){const lone=!inForm(S,u);const C=CLASSES[u.cls];
+  const mv=C.move+(lone?LONE_MOVE:0),rg=C.range+(lone?LONE_RANGE:0),vs=C.vision+(lone?LONE_VIS:0);
+  return `${C.name} · move ${mv} · range ${rg} · vision ${vs} · ${lone?'<span class="lw">Lone Wolf</span>':'<span class="inf">In Formation</span>'}`;}
+function selectUnit(u){sel=u;moveTiles=(!u.moved)?reachable(S,u):null;fireTiles=u.fired?[]:fireableFrom(S,u,u.c,u.r,u.moved);
+  let s=unitLine(u)+' — ';
+  s+= (moveTiles?'blue = move, ':'(moved) ');
+  s+= fireTiles.length?`<b>${fireTiles.length}</b> target${fireTiles.length>1?'s':''} (hit %% shown)`:(u.fired?'(fired)':'no shot from here');
+  setStatus(s.replace('%%','%')); updateOwBtn();}
+async function playerMove(u,c,r){busy=true;updateOwBtn();const path=pathTo(moveTiles,c,r);
+  const res=resolveMove(S,u,path);moveTiles=null;fireTiles=[];renderRoster();
+  await animateMove(u,res.traveled);
+  if(res.eliminated){setStatus(`<b>Down!</b> Your ${CLASSES[u.cls].name} ran into overwatch and got tagged.`);
+    if(checkOver()){busy=false;return;} sel=null;busy=false;updateOwBtn();return;}
+  busy=false;
+  fireTiles=u.fired?[]:fireableFrom(S,u,u.c,u.r,u.moved);
+  setStatus(fireTiles.length?`Moved (${unitLine(u)}). <b>${fireTiles.length}</b> in sight — click to take the shot.`:`Moved (${unitLine(u)}). No shot here. Overwatch, pick another, or End turn.`);
+  updateOwBtn();
+}
+function playerFire(u,t,pct){const res=doShot(S,u,t,u.c,u.r,u.moved,false);fireTiles=[];moveTiles=null;renderRoster();
+  setStatus(res.hit?`<b>Hit!</b> (${pct}%) ${TEAMS[t.team].n} ${CLASSES[t.cls].name} is out.`:`<b>Miss!</b> (${pct}%) The shot went wide.`);
+  if(checkOver())return; sel=null;updateOwBtn();}
+function playerOverwatch(){if(!sel||busy||sel.fired)return;setOverwatch(S,sel);setStatus(`<b>${CLASSES[sel.cls].name}</b> is on Overwatch ⊙ — it'll fire on the first enemy that crosses its sight.`);sel=null;moveTiles=null;fireTiles=[];renderRoster();updateOwBtn();}
+owBtn.addEventListener('click',playerOverwatch);
+document.getElementById('endTurn').addEventListener('click',()=>{if(!S||S.over||busy||!isHuman(S.turnTeam))return;endTurnTo();});
+function checkOver(){const al=teamsAlive(S);if(al.size<=1){S.over=true;S.winner=al.size===1?[...al][0]:null;showBanner();return true;}return false;}
+function endTurnTo(){sel=null;moveTiles=null;fireTiles=[];updateOwBtn();
+  S.turnTeam=nextTeam(S,S.turnTeam);startTeamTurn(S,S.turnTeam);renderRoster();
+  if(!isHuman(S.turnTeam))runAiTurn();else setStatus(yourTurnMsg());}
+async function runAiTurn(){busy=true;const myGen=gen,team=S.turnTeam;setStatus(`<b>${TEAMS[team].n}</b> (AI) is moving…`);
+  for(const u of S.units.filter(u=>u.team===team)){
+    if(myGen!==gen)return; if(!u.alive)continue;
+    const plan=aiPlanUnit(S,u);
+    if(plan.dest&&!(plan.dest.c===u.c&&plan.dest.r===u.r)){const res=resolveMove(S,u,plan.path);renderRoster();await animateMove(u,res.traveled);
+      if(myGen!==gen)return; if(!u.alive){await delay(150);if(checkOver()){busy=false;return;}continue;}}
+    if(myGen!==gen)return;
+    if(plan.target&&plan.target.alive&&canFire(S,u,plan.target)){await delay(160);const res=doShot(S,u,plan.target,u.c,u.r,u.moved,false);renderRoster();
+      setStatus(`<b>${TEAMS[team].n}</b> ${CLASSES[u.cls].name} fires — ${res.hit?'<b>hit!</b> a '+TEAMS[plan.target.team].n+' '+CLASSES[plan.target.cls].name+' is out':'miss'}.`);
+      await delay(res.hit?320:200); if(checkOver()){busy=false;return;}}
+    else if(plan.overwatch){setOverwatch(S,u);}
+    await delay(110);
+  }
+  if(myGen!==gen)return;busy=false;endTurnTo();
+}
+function showBanner(){if(S.winner==null){bannerTitle.textContent='Draw';bannerTitle.style.color='#cbd5e1';bannerSub.textContent='Mutual splatter.';}
+  else{bannerTitle.textContent=TEAMS[S.winner].n+' wins';bannerTitle.style.color=TEAMS[S.winner].c;bannerSub.textContent=S.winner===0?'Your squad took the arena.':'Your squad got splattered.';}
+  banner.classList.add('show');}
+function markMode(){document.querySelectorAll('.seg[data-group="mode"] button').forEach(b=>b.classList.toggle('active',b.dataset.v===settings.mode));}
+document.querySelectorAll('.seg[data-group="mode"] button').forEach(b=>b.addEventListener('click',()=>{settings.mode=b.dataset.v;markMode();newGame();}));
+document.getElementById('newGame').addEventListener('click',newGame);
+document.getElementById('bannerBtn').addEventListener('click',newGame);
+markMode();newGame();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

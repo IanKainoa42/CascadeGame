@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>WARLORD — a hex war-game</title>
+<style>
+  :root{--bg:#080c18;--panel:#0e1426;--panel2:#131b30;--ink:#e8edf9;--muted:#8e9ab8;--line:rgba(255,255,255,.07);
+        --p0:#22d3ee;--p1:#fb7185}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:radial-gradient(1200px 700px at 18% -10%,#11203f 0%,transparent 55%),
+       radial-gradient(1000px 600px at 112% 8%,#2a1020 0%,transparent 50%),var(--bg);
+    color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;
+    display:flex;justify-content:center;padding:20px 14px 40px;-webkit-user-select:none;user-select:none}
+  .wrap{width:100%;max-width:640px}
+  header.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{font-size:25px;letter-spacing:.30em;margin:0;font-weight:800;
+     background:linear-gradient(90deg,#22d3ee,#fb7185);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--muted);font-size:12.5px}
+  .controls{display:flex;flex-wrap:wrap;gap:9px 14px;align-items:center;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin:12px 0 8px}
+  .group{display:flex;align-items:center;gap:7px}
+  .group>label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+  .seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);padding:6px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.active{background:linear-gradient(180deg,#243152,#1a2440);color:#fff;font-weight:600}
+  .btn{appearance:none;border:0;border-radius:9px;cursor:pointer;color:#06121f;font:inherit;font-weight:700;font-size:13px;padding:8px 14px;background:linear-gradient(180deg,#5ee0f0,#22d3ee)}
+  .armies{display:flex;gap:8px;justify-content:space-between;margin:8px 0}
+  .army{display:flex;align-items:center;gap:8px;border-radius:999px;padding:6px 13px;font-size:13.5px;border:1px solid transparent}
+  .army .dot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 8px currentColor}
+  .army.cur{font-weight:700}.army .cnt{color:var(--muted);font-variant-numeric:tabular-nums}
+
+  .board-wrap{position:relative;display:flex;justify-content:center;margin-top:4px}
+  #board{position:relative;border-radius:16px;background:#0a1020;border:1px solid var(--line);padding:8px}
+  .hex{position:absolute;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);cursor:pointer;
+       transition:filter .12s, box-shadow .15s}
+  .hex.col0{background:#16203a}.hex.col1{background:#1c2848}.hex.col2{background:#212f54}
+  .hex:hover{filter:brightness(1.18)}
+  .hex.sel{box-shadow:inset 0 0 0 3px #ffd56a;filter:brightness(1.2)}
+  .tgt{position:absolute;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);z-index:4}
+  .tgt.move{width:14px;height:14px;background:rgba(255,255,255,.5);box-shadow:0 0 8px rgba(255,255,255,.4)}
+  .tgt.cap{width:0;height:0;border-radius:50%;box-shadow:0 0 0 3px #ff6b6b, 0 0 12px 2px rgba(255,80,80,.6);}
+  .tgt.cap{width:38px;height:38px;border:3px solid #ff6b6b;background:transparent;box-shadow:0 0 12px rgba(255,80,80,.5)}
+  .tok{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    transform:translate(-50%,-50%);pointer-events:none;font-weight:800;z-index:5;
+    transition:left .26s cubic-bezier(.4,.7,.4,1),top .26s cubic-bezier(.4,.7,.4,1),opacity .25s,transform .2s;
+    border:2px solid rgba(0,0,0,.35)}
+  .tok.p0{background:radial-gradient(circle at 35% 30%,#7eecff,#22d3ee 70%);color:#063;color:#04323a;box-shadow:0 2px 8px rgba(0,0,0,.5),0 0 0 1px rgba(34,211,238,.5)}
+  .tok.p1{background:radial-gradient(circle at 35% 30%,#ffb0bd,#fb7185 70%);color:#4a0c18;box-shadow:0 2px 8px rgba(0,0,0,.5),0 0 0 1px rgba(251,113,133,.5)}
+  .tok.warlord{box-shadow:0 0 0 3px #ffd56a,0 0 14px 2px rgba(255,213,106,.6),0 2px 8px rgba(0,0,0,.5)}
+  .tok.dead{opacity:0;transform:translate(-50%,-50%) scale(.3)}
+  .tok .sub{position:absolute;bottom:-1px;font-size:8px;opacity:.0}
+  .ring{position:absolute;border-radius:50%;border:3px solid #ffd56a;transform:translate(-50%,-50%) scale(.2);
+    opacity:.9;pointer-events:none;z-index:6;animation:ring .5s ease-out forwards}
+  @keyframes ring{to{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
+  .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:12px;align-items:center;justify-content:center;border-radius:16px;text-align:center;background:rgba(6,10,20,.8);backdrop-filter:blur(3px);z-index:20}
+  .banner.show{display:flex}.banner h2{margin:0;font-size:26px}.banner p{margin:0;color:var(--muted)}
+  .status{min-height:1.5em;margin:11px 2px 0;color:#cfd8ef;font-size:14px}.status b{color:#fff}
+  details.help{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 16px}
+  details.help summary{cursor:pointer;padding:11px 0;font-weight:600;color:#dbe3f6;list-style:none}
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::before{content:"▸ ";color:var(--muted)}details.help[open] summary::before{content:"▾ "}
+  .guide{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:.4em 0 1em;font-size:13px;color:#c4cee6}
+  .guide .pc{font-weight:700;color:#fff;white-space:nowrap}
+  .help p{color:#c4cee6;font-size:13px}
+  footer{color:var(--muted);font-size:12px;margin-top:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1>WARLORD</h1><span class="tag">capture the enemy Warlord · every kill sends a shockwave</span></header>
+
+  <div class="controls">
+    <div class="group"><label>Blue</label><div class="seg" data-seat="0"><button data-v="human">You</button><button data-v="ai">AI</button></div></div>
+    <div class="group"><label>Red</label><div class="seg" data-seat="1"><button data-v="human">You</button><button data-v="ai">AI</button></div></div>
+    <div class="group"><label>Vanguard</label><div class="seg" data-group="vrange"><button data-v="3">Range 3</button><button data-v="far">Far</button></div></div>
+    <div class="group"><label>Board edge</label><div class="seg" data-group="edge"><button data-v="brace">Brace</button><button data-v="kill">Kill</button></div></div>
+    <button class="btn" id="newGame">New game</button>
+  </div>
+
+  <div class="armies" id="armies"></div>
+
+  <div class="board-wrap">
+    <div id="board"></div>
+    <div class="banner" id="banner"><h2 id="bannerTitle">—</h2><p id="bannerSub"></p><button class="btn" id="bannerBtn">Play again</button></div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <details class="help">
+    <summary>How to play &amp; the warband</summary>
+    <p><b>Goal:</b> capture the enemy <b>Warlord</b>. There is no check — guard him yourself. Click one of your pieces to see its moves (dots = move, red ring = capture), then click a target.</p>
+    <div class="guide">
+      <span class="pc">♚ Warlord</span><span>1 step any direction. The piece you must protect — and the one you must take to win.</span>
+      <span class="pc">VG Vanguard</span><span>slides up to 3 (or Far) along straight or diagonal lines. Your striker.</span>
+      <span class="pc">CH Chariot</span><span>slides any distance in a straight line.</span>
+      <span class="pc">LN Lancer</span><span>leaps 2 in a straight line (jumps the middle hex), or steps 1 diagonally.</span>
+      <span class="pc">WD Warden</span><span>1 step. Anchor: it and its neighbors are immune to the shockwave.</span>
+      <span class="pc">SO Soldier</span><span>marches 1 forward (2 on first move); captures to the forward diagonals; promotes to Vanguard at the far edge.</span>
+    </div>
+    <p><b>Shockwave:</b> the instant a piece captures, every piece around the kill hex is shoved one hex outward (Wardens and their neighbors brace). Use it to blow open the wall around the Warlord — or to set "Board edge → Kill" and shove enemies off the field.</p>
+  </details>
+
+  <footer>Our own movement, our own war. A 37-hex skirmish — first to take the Warlord wins.</footer>
+</div>
+
+<script>
+/* ===================== WARLORD ===================== */
+const EDGES=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const CORNERS=[[2,-1],[1,-2],[-1,-1],[-2,1],[-1,2],[1,1]];
+const RAD=3;
+const onBoard=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=RAD;
+const fwd=o=>o===0?[0,1]:[0,-1];
+const solCaps=o=>o===0?[[1,0],[-1,1]]:[[-1,0],[1,-1]];
+const promoRank=o=>o===0?3:-3;
+const colorOf=(q,r)=>((q-r)%3+3)%3;
+const VAL={warlord:100,vanguard:5,chariot:4,lancer:3,warden:2,soldier:1};
+const TYPES={warlord:{code:'♚',name:'Warlord'},vanguard:{code:'VG',name:'Vanguard'},chariot:{code:'CH',name:'Chariot'},
+             lancer:{code:'LN',name:'Lancer'},warden:{code:'WD',name:'Warden'},soldier:{code:'SO',name:'Soldier'}};
+
+let S=null, cellEl={}, tokEl={};
+
+const pieceAt=(ps,q,r)=>ps.find(p=>p.q===q&&p.r===r&&!p.dead)||null;
+function legalMoves(ps,p,vrange){
+  const me=p.owner,res=[],occ=(q,r)=>pieceAt(ps,q,r);
+  const ray=(dirs,max)=>{for(const d of dirs){let q=p.q,r=p.r;for(let s=1;s<=max;s++){q+=d[0];r+=d[1];if(!onBoard(q,r))break;const t=occ(q,r);if(!t)res.push({q,r,capture:false});else{if(t.owner!==me)res.push({q,r,capture:true});break;}}}};
+  const step=(dirs)=>{for(const d of dirs){const q=p.q+d[0],r=p.r+d[1];if(!onBoard(q,r))continue;const t=occ(q,r);if(!t)res.push({q,r,capture:false});else if(t.owner!==me)res.push({q,r,capture:true});}};
+  switch(p.type){
+    case 'warlord': step(EDGES.concat(CORNERS)); break;
+    case 'vanguard': ray(EDGES.concat(CORNERS),vrange); break;
+    case 'chariot': ray(EDGES,2*RAD); break;
+    case 'warden': step(EDGES); break;
+    case 'lancer':
+      for(const d of EDGES){const q=p.q+2*d[0],r=p.r+2*d[1];if(!onBoard(q,r))continue;const t=occ(q,r);if(!t)res.push({q,r,capture:false});else if(t.owner!==me)res.push({q,r,capture:true});}
+      step(CORNERS); break;
+    case 'soldier': {
+      const f=fwd(me),q=p.q+f[0],r=p.r+f[1];
+      if(onBoard(q,r)&&!occ(q,r)){res.push({q,r,capture:false});
+        if(!p.moved){const q2=p.q+2*f[0],r2=p.r+2*f[1];if(onBoard(q2,r2)&&!occ(q2,r2))res.push({q:q2,r:r2,capture:false});}}
+      for(const d of solCaps(me)){const cq=p.q+d[0],cr=p.r+d[1];if(!onBoard(cq,cr))continue;const t=occ(cq,cr);if(t&&t.owner!==me)res.push({q:cq,r:cr,capture:true});}
+      break; }
+  }
+  return res;
+}
+function shockwave(ps,kq,kr,edgeKill){
+  const snap=ps.filter(p=>!p.dead).map(p=>({id:p.id,q:p.q,r:p.r,type:p.type,owner:p.owner}));
+  const at=(q,r)=>snap.find(s=>s.q===q&&s.r===r);
+  const adjWarden=s=>{for(const d of EDGES){const a=at(s.q+d[0],s.r+d[1]);if(a&&a.type==='warden'&&a.owner===s.owner)return true;}return false;};
+  const moves=[],killed=[];let warlordRout=false;
+  for(const d of EDGES){const nq=kq+d[0],nr=kr+d[1],s=at(nq,nr);if(!s)continue;
+    if(s.type==='warden'||adjWarden(s))continue;
+    const tq=nq+d[0],tr=nr+d[1];
+    if(!onBoard(tq,tr)){ if(edgeKill){killed.push(s.id);if(s.type==='warlord')warlordRout=true;} continue; }
+    if(at(tq,tr))continue;
+    moves.push({id:s.id,tq,tr});
+  }
+  for(const m of moves){const pc=ps.find(p=>p.id===m.id);pc.q=m.tq;pc.r=m.tr;}
+  for(const id of killed){const pc=ps.find(p=>p.id===id);pc.dead=true;}
+  return {moves,killed,warlordRout};
+}
+function applyMove(ps,p,t,opts){
+  const cap=pieceAt(ps,t.q,t.r);let warlordTaken=false,capturedType=null;
+  if(cap){capturedType=cap.type;if(cap.type==='warlord')warlordTaken=true;cap.dead=true;}
+  p.q=t.q;p.r=t.r;p.moved=true;
+  if(p.type==='soldier'&&p.r===promoRank(p.owner))p.type='vanguard';
+  let sw={moves:[],killed:[],warlordRout:false};
+  if(cap)sw=shockwave(ps,t.q,t.r,opts.edgeKill);
+  return {capturedType,warlordTaken,kill:{q:t.q,r:t.r},sw};
+}
+function setup(){
+  const p=[];let id=0;
+  const p0=[['chariot',0,-3],['warlord',1,-3],['warden',2,-3],['chariot',3,-3],
+            ['lancer',0,-2],['vanguard',1,-2],['lancer',2,-2],
+            ['soldier',0,-1],['soldier',1,-1],['soldier',2,-1]];
+  for(const [t,q,r] of p0)p.push({id:id++,type:t,owner:0,q,r,moved:false,dead:false});
+  for(const [t,q,r] of p0)p.push({id:id++,type:t,owner:1,q:-q,r:-r,moved:false,dead:false});
+  return p;
+}
+function allMoves(ps,owner,vr){const out=[];for(const p of ps){if(p.dead||p.owner!==owner)continue;for(const m of legalMoves(ps,p,vr))out.push({p,m});}return out;}
+
+/* ---------- geometry / layout ---------- */
+function genCells(){const a=[];for(let q=-RAD;q<=RAD;q++)for(let r=-RAD;r<=RAD;r++)if(onBoard(q,r))a.push([q,r]);return a;}
+function layout(){
+  const R=30,gap=3,boxW=Math.sqrt(3)*R,boxH=2*R,pad=10;
+  const cells=genCells();
+  const pts=cells.map(([q,r])=>({q,r,x:Math.sqrt(3)*R*(q+r/2),y:1.5*R*r}));
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  pts.forEach(p=>{minX=Math.min(minX,p.x-boxW/2);maxX=Math.max(maxX,p.x+boxW/2);minY=Math.min(minY,p.y-boxH/2);maxY=Math.max(maxY,p.y+boxH/2);});
+  pts.forEach(p=>{p.cx=p.x-minX+pad;p.cy=p.y-minY+pad;});
+  return {R,boxW,boxH,gap,pad,pts,W:(maxX-minX)+pad*2,H:(maxY-minY)+pad*2};
+}
+
+/* ---------- build & render ---------- */
+const board=document.getElementById('board'),armies=document.getElementById('armies'),status=document.getElementById('status');
+const banner=document.getElementById('banner'),bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub');
+let settings={seat:['human','ai'],vrange:'3',edge:'brace'};
+
+function newGame(){
+  const geo=layout();
+  S={pieces:setup(),geo,current:0,selected:null,legal:[],busy:false,gameOver:false,winner:null,
+     ai:[settings.seat[0]==='ai',settings.seat[1]==='ai'],
+     vrange:settings.vrange==='far'?2*RAD:3, edgeKill:settings.edge==='kill', gen:(S?S.gen+1:1)};
+  buildBoard();renderAll();
+  banner.classList.remove('show');
+  S.status=S.ai[0]?'':`<b>Blue</b> to move.`;renderStatus();
+  if(S.ai[S.current])scheduleAI();
+}
+function key(q,r){return q+','+r;}
+function buildBoard(){
+  const g=S.geo;board.style.width=g.W+'px';board.style.height=g.H+'px';board.innerHTML='';cellEl={};tokEl={};
+  for(const p of g.pts){
+    const el=document.createElement('div');el.className='hex col'+colorOf(p.q,p.r);
+    el.style.width=(g.boxW-g.gap)+'px';el.style.height=(g.boxH-g.gap)+'px';
+    el.style.left=(p.cx-(g.boxW-g.gap)/2)+'px';el.style.top=(p.cy-(g.boxH-g.gap)/2)+'px';
+    el.addEventListener('click',()=>onCell(p.q,p.r));
+    board.appendChild(el);cellEl[key(p.q,p.r)]=el;
+  }
+  // target markers layer reuses board; tokens:
+  for(const pc of S.pieces){
+    const t=document.createElement('div');t.className='tok p'+pc.owner+(pc.type==='warlord'?' warlord':'');
+    t.style.width=(g.boxW*0.72)+'px';t.style.height=(g.boxW*0.72)+'px';t.style.fontSize='13px';
+    board.appendChild(t);tokEl[pc.id]=t;
+  }
+}
+function center(q,r){const p=S.geo.pts.find(x=>x.q===q&&x.r===r);return p?{x:p.cx,y:p.cy}:null;}
+function clearMarks(){board.querySelectorAll('.tgt,.ring').forEach(e=>e.remove());}
+function renderAll(){
+  // cells
+  for(const k in cellEl){cellEl[k].classList.remove('sel');}
+  if(S.selected!=null){const p=S.pieces.find(x=>x.id===S.selected);if(p&&!p.dead)cellEl[key(p.q,p.r)].classList.add('sel');}
+  clearMarks();
+  for(const t of S.legal){const c=center(t.q,t.r);if(!c)continue;const m=document.createElement('div');
+    m.className='tgt '+(t.capture?'cap':'move');m.style.left=c.x+'px';m.style.top=c.y+'px';board.appendChild(m);}
+  // tokens
+  for(const pc of S.pieces){const el=tokEl[pc.id];if(!el)continue;
+    if(pc.dead){el.classList.add('dead');continue;}
+    const c=center(pc.q,pc.r);el.style.left=c.x+'px';el.style.top=c.y+'px';
+    el.textContent=TYPES[pc.type].code;
+    el.className='tok p'+pc.owner+(pc.type==='warlord'?' warlord':'');
+  }
+  renderArmies();
+}
+function renderArmies(){
+  armies.innerHTML='';
+  for(let o=0;o<2;o++){
+    const alive=S.pieces.filter(p=>p.owner===o&&!p.dead);
+    const col=o===0?'var(--p0)':'var(--p1)';
+    const a=document.createElement('div');a.className='army'+(o===S.current&&!S.gameOver?' cur':'');
+    a.style.color=col;a.style.borderColor=col;a.style.background=(o===S.current&&!S.gameOver)?'rgba(255,255,255,.05)':'transparent';
+    a.style.boxShadow=(o===S.current&&!S.gameOver)?`0 0 0 1.5px ${col},0 0 14px -4px ${col}`:'none';
+    a.innerHTML=`<span class="dot" style="background:${col}"></span><span>${o===0?'Blue':'Red'}</span><span class="cnt">${alive.length} units</span>`;
+    armies.appendChild(a);
+  }
+}
+function renderStatus(){status.innerHTML=S.status;}
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- interaction ---------- */
+function onCell(q,r){
+  if(!S||S.busy||S.gameOver||S.ai[S.current])return;
+  const piece=pieceAt(S.pieces,q,r);
+  if(S.selected!=null){
+    const tgt=S.legal.find(t=>t.q===q&&t.r===r);
+    if(tgt){const sp=S.pieces.find(x=>x.id===S.selected);doMove(sp,tgt);return;}
+  }
+  if(piece&&piece.owner===S.current){S.selected=piece.id;S.legal=legalMoves(S.pieces,piece,S.vrange);renderAll();
+    S.status=`<b>${TYPES[piece.type].name}</b> selected — ${S.legal.length} move${S.legal.length!==1?'s':''}.`;renderStatus();return;}
+  S.selected=null;S.legal=[];renderAll();
+}
+async function doMove(p,tgt){
+  if(S.busy||S.gameOver)return;S.busy=true;const myGen=S.gen,mover=S.current;
+  S.selected=null;S.legal=[];
+  const res=applyMove(S.pieces,p,tgt,{edgeKill:S.edgeKill});
+  renderAll();
+  if(res.capturedType){const c=center(res.kill.q,res.kill.r);const ring=document.createElement('div');
+    ring.className='ring';ring.style.left=c.x+'px';ring.style.top=c.y+'px';ring.style.width='40px';ring.style.height='40px';board.appendChild(ring);}
+  await delay(res.capturedType?420:300);
+  if(myGen!==S.gen)return;
+  // cleanup dead token elements
+  S.pieces.forEach(pc=>{if(pc.dead&&tokEl[pc.id]){tokEl[pc.id].remove();delete tokEl[pc.id];}});
+  if(res.warlordTaken||res.sw.warlordRout){S.gameOver=true;S.winner=mover;S.busy=false;
+    S.status=`<b>${mover===0?'Blue':'Red'}</b> captured the Warlord.`;renderStatus();renderAll();showBanner();return;}
+  // status about the move
+  let msg=`<b>${mover===0?'Blue':'Red'}</b> `;
+  msg+=res.capturedType?`captured a ${TYPES[res.capturedType].name}`:`moved`;
+  const shoved=res.sw.moves.length+res.sw.killed.length;
+  if(shoved>0)msg+=` — shockwave hit ${shoved} unit${shoved>1?'s':''}`;
+  S.status=msg+'.';
+  S.current=1-mover;
+  // no-move loss
+  if(allMoves(S.pieces,S.current,S.vrange).length===0){S.gameOver=true;S.winner=mover;S.busy=false;
+    S.status=`<b>${S.current===0?'Blue':'Red'}</b> has no moves. <b>${mover===0?'Blue':'Red'}</b> wins.`;renderStatus();renderAll();showBanner();return;}
+  S.busy=false;renderAll();renderStatus();
+  if(S.ai[S.current])scheduleAI();
+}
+function scheduleAI(){
+  const myGen=S.gen;
+  setTimeout(()=>{if(myGen!==S.gen||S.gameOver||S.busy)return;aiMove();},420);
+}
+function aiMove(){
+  const me=S.current,list=allMoves(S.pieces,me,S.vrange);if(!list.length)return;
+  let best=null,bs=-1e9;
+  for(const x of list){
+    let sc=Math.random()*0.6;
+    if(x.m.capture){const t=pieceAt(S.pieces,x.m.q,x.m.r);sc+=VAL[t.type]*10;if(t.type==='warlord')sc+=1e6;}
+    // mild advance toward enemy
+    const f=fwd(me);sc+=(x.m.q*f[0]+x.m.r*f[1])*0.15;
+    if(sc>bs){bs=sc;best=x;}
+  }
+  doMove(best.p,best.m);
+}
+function showBanner(){const w=S.winner;bannerTitle.textContent=(w===0?'Blue':'Red')+' wins';
+  bannerTitle.style.color=w===0?'var(--p0)':'var(--p1)';
+  bannerSub.textContent='The enemy Warlord has fallen.';banner.classList.add('show');}
+
+/* ---------- controls ---------- */
+function markSeat(){document.querySelectorAll('.seg[data-seat]').forEach(seg=>{const i=+seg.dataset.seat;seg.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.v===settings.seat[i]));});}
+function markGroup(g){document.querySelectorAll(`.seg[data-group="${g}"] button`).forEach(b=>b.classList.toggle('active',b.dataset.v===settings[g]));}
+document.querySelectorAll('.seg[data-seat]').forEach(seg=>{const i=+seg.dataset.seat;seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{settings.seat[i]=b.dataset.v;markSeat();if(S){S.ai[i]=settings.seat[i]==='ai';if(!S.busy&&!S.gameOver&&S.ai[S.current])scheduleAI();renderArmies();}}));});
+document.querySelectorAll('.seg[data-group]').forEach(seg=>{const g=seg.dataset.group;seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{settings[g]=b.dataset.v;markGroup(g);if(S){S.vrange=settings.vrange==='far'?2*RAD:3;S.edgeKill=settings.edge==='kill';}}));});
+document.getElementById('newGame').addEventListener('click',newGame);
+document.getElementById('bannerBtn').addEventListener('click',newGame);
+markSeat();markGroup('vrange');markGroup('edge');newGame();
+</script>
+</body>
+</html>
