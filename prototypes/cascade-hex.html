@@ -60,6 +60,10 @@
   .hex.invalid{animation:shake .3s}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
   .fly-orb{position:absolute;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;pointer-events:none;z-index:6}
+  #hintRing{position:absolute;pointer-events:none;border:3px solid #ffd56a;border-radius:13px;
+    transform:translate(-50%,-50%);box-shadow:0 0 16px 3px rgba(255,213,106,.65);display:none;z-index:7;animation:hintPulse 1s ease-in-out infinite}
+  @keyframes hintPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.13)}}
+  #hintTip{min-height:0;color:#ffd56a;font-size:13px;margin:4px 2px 0}#hintTip b{color:#ffe9a8}
 
   .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:13px;align-items:center;justify-content:center;border-radius:18px;text-align:center;background:rgba(6,10,20,.76);backdrop-filter:blur(3px);z-index:20}
   .banner.show{display:flex;animation:fade .3s}@keyframes fade{from{opacity:0}to{opacity:1}}
@@ -90,6 +94,8 @@
       <button data-v="stable">Stable</button><button data-v="normal">Normal</button><button data-v="brittle">Brittle</button></div></div>
     <div class="group"><label>Speed</label><div class="seg" data-group="speed">
       <button data-v="calm">Calm</button><button data-v="normal">Normal</button><button data-v="fast">Fast</button></div></div>
+    <div class="group"><label>Hint</label><div class="seg" data-group="hint">
+      <button data-v="off">Off</button><button data-v="on">On</button></div></div>
     <div class="group"><label>Seats</label><div id="seats"></div></div>
     <button class="btn" id="newGame">New game</button>
   </div>
@@ -102,6 +108,7 @@
   </div>
 
   <div class="status" id="status"></div>
+  <div id="hintTip"></div>
 
   <details class="help">
     <summary>How to play</summary>
@@ -112,6 +119,18 @@
       <li><b>Clash capture:</b> an arriving force only takes a hex if it's <b>stronger</b> than the orbs there. <span class="k">More</span> orbs than the defender → you capture and keep the surplus. <span class="k2">Equal</span> → both wiped, hex goes neutral. <span class="k2">Fewer</span> → you just knock orbs off; they hold. Orbs hitting one hex from several sides in the same wave <b>combine</b> — so gang up to overwhelm.</li>
       <li><b>Instant mode</b> (toggle) = the classic rule: a single orb hijacks the hex outright. Flip between them to feel the difference.</li>
       <li><b>Collapsing terrain:</b> every burst cracks a hex; after enough it caves into a <b>void</b>, lowering its neighbors' critical mass — the board reshapes as you fight.</li>
+    </ul>
+  </details>
+
+  <details class="help">
+    <summary>Strategy — how to win</summary>
+    <ul>
+      <li><b>Own the edges first.</b> Rim hexes touch only 3–4 others, so they burst with fewer orbs and are harder to overwhelm — cheap, safe powder kegs. The center is volatile and changes hands in big chains.</li>
+      <li><b>Prime, don't pop.</b> Build hexes to <b>one short</b> of bursting (they glow). A row of primed hexes is a loaded chain doing nothing — until you light it.</li>
+      <li><b>Trigger where it touches the enemy.</b> Drop the last orb into a primed cluster next to their color; the burst rips through your hexes <b>and</b> captures theirs in one cascade. That's the game.</li>
+      <li><b>In Clash mode, mass wins.</b> You only take a hex if the orbs arriving that wave <b>out-number</b> what's there — equal annihilates, fewer just chips. <b>Gang up from several sides at once</b> so the combined force overwhelms; never poke a big stack with one orb.</li>
+      <li><b>Mind initiative.</b> If the enemy has a primed chain aimed at you, whoever fires first captures — so set yours off first, or break theirs by taking a key hex in it.</li>
+      <li><b>Turn on the <span style="color:#ffd56a">Hint</span> toggle</b> to glow the best move and why.</li>
     </ul>
   </details>
 
@@ -185,8 +204,8 @@ function resolvePure(cells,adj,crackLimit,mode){
 }
 /* ---------- END ENGINE ---------- */
 
-let settings={players:2,size:'S',capture:'clash',decay:'normal',speed:'normal',seats:[false,true,false,false]};
-let state=null,hexEls=[];
+let settings={players:2,size:'S',capture:'clash',decay:'normal',speed:'normal',hint:'off',seats:[false,true,false,false]};
+let state=null,hexEls=[],hintRing=null;
 
 function newGame(){
   const n=settings.players,N=RADIUS[settings.size],R=HEXR[settings.size];
@@ -225,6 +244,7 @@ function buildBoard(){
     el.addEventListener('click',()=>onClick(i));
     board.appendChild(el);hexEls.push(el);
   }
+  hintRing=document.createElement('div');hintRing.id='hintRing';board.appendChild(hintRing);
 }
 
 function ownsCount(p){let s=0;for(const c of state.cells)if(c.owner===p&&c.count>0)s+=c.count;return s;}
@@ -247,7 +267,7 @@ function renderAll(){
   }
   const cur=state.gameOver?'#5b6890':COLORS[state.current].orb;
   board.style.boxShadow=`0 0 0 1px ${rgba(cur,.5)},0 0 46px -14px ${cur}`;
-  renderScore();
+  renderScore();updateHint();
 }
 function renderScore(){
   scoreboard.innerHTML='';
@@ -373,6 +393,38 @@ function aiChoose(){
   }
   return best;
 }
+/* ---------- hint ---------- */
+function enemyCellCount(cells,me){let n=0;for(const c of cells)if(c.count>0&&c.owner!=null&&c.owner!==me)n++;return n;}
+function computeBest(me){
+  let best=null,bestScore=-1e9,info=null;
+  for(let i=0;i<state.cells.length;i++){
+    const cell=state.cells[i];if(cell.isVoid)continue;if(cell.owner!=null&&cell.owner!==me)continue;
+    const sim=state.cells.map(c=>({...c}));sim[i].count++;sim[i].owner=me;
+    const res=resolvePure(sim,state.adj,state.crackLimit,state.capture);
+    let mine=0,others=0,enemyCells=0;
+    for(const c of sim)if(c.count>0){if(c.owner===me)mine+=c.count;else{others+=c.count;enemyCells++;}}
+    let score=(mine-others)*2-enemyCells*0.5;if(others===0)score+=1000;
+    if(score>bestScore){bestScore=score;best=i;info={chain:res.chain,enemyAfter:enemyCells};}
+  }
+  return {i:best,info};
+}
+function updateHint(){
+  if(!hintRing)return;
+  const show=settings.hint==='on'&&state&&!state.busy&&!state.gameOver&&!state.ai[state.current];
+  if(!show){hintRing.style.display='none';if(typeof hintTip!=='undefined'&&hintTip)hintTip.textContent='';return;}
+  const r=computeBest(state.current);
+  if(r.i==null){hintRing.style.display='none';if(hintTip)hintTip.textContent='';return;}
+  const c=state.centers[r.i];
+  hintRing.style.left=c.x+'px';hintRing.style.top=c.y+'px';
+  hintRing.style.width=(state.boxW*0.84)+'px';hintRing.style.height=(state.boxW*0.84)+'px';
+  hintRing.style.display='block';
+  const enemyBefore=enemyCellCount(state.cells,state.current);let reason='build pressure here';
+  if(r.info){const captured=enemyBefore-r.info.enemyAfter;
+    if(r.info.chain>0&&captured>0)reason=`lights a ${r.info.chain}-burst chain that flips ${captured} enemy hex${captured>1?'es':''}`;
+    else if(r.info.chain>0)reason=`triggers a ${r.info.chain}-burst chain`;
+    else reason='loads a strong hex (cheap to burst, hard to take)';}
+  if(hintTip)hintTip.innerHTML='💡 <b>Glowing hex</b> — '+reason+'.';
+}
 function showBanner(){
   const w=state.winner;bannerTitle.textContent=`${COLORS[w].name} wins`;
   bannerTitle.style.color=COLORS[w].orb;bannerTitle.style.textShadow=`0 0 26px ${rgba(COLORS[w].orb,.7)}`;
@@ -384,6 +436,7 @@ function delay(ms){return new Promise(r=>setTimeout(r,ms));}
 const board=document.getElementById('board'),banner=document.getElementById('banner');
 const bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub');
 const scoreboard=document.getElementById('scoreboard'),status=document.getElementById('status');
+const hintTip=document.getElementById('hintTip');
 function markSeg(g){document.querySelectorAll(`.seg[data-group="${g}"] button`).forEach(b=>b.classList.toggle('active',b.dataset.v===String(settings[g])));}
 function initSegs(){
   document.querySelectorAll('.seg').forEach(seg=>{
@@ -393,6 +446,7 @@ function initSegs(){
       if(g==='players')renderSeats();
       if(g==='speed'&&state)state.delay=SPEED[settings.speed];
       if(g==='capture'&&state&&!state.busy)state.capture=settings.capture; // applies next resolution
+      if(g==='hint'&&state)renderAll();
     }));
     markSeg(g);
   });
