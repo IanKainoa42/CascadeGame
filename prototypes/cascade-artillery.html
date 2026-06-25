@@ -36,10 +36,10 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>CASCADE · ARTILLERY</h1><span class="tag">move your launcher · pull back &amp; flick · feel the distance</span></header>
+  <header class="top"><h1>CASCADE · ARTILLERY</h1><span class="tag">guard your crown · pull back &amp; flick · knock out their launcher</span></header>
   <div class="controls">
     <div class="group"><label>Players</label><div class="seg" data-group="players"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
-    <div class="group"><label>Shot</label><div class="seg" data-group="spread"><button data-v="sniper">Sniper</button><button data-v="burst">Burst</button><button data-v="spray">Spray</button></div></div>
+    <div class="group"><label>Value</label><div class="seg" data-group="value"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Seats</label><div id="seats"></div></div>
     <button class="btn" id="newGame">New game</button>
   </div>
@@ -51,19 +51,21 @@
   <details class="help">
     <summary>How to play</summary>
     <ul>
-      <li><b>Your launcher</b> (the crown in your color) sits on the board. Each turn you may first <b>tap a nearby glowing hex to move it</b> (up to 2 steps) — then <b>pull back from it and release to flick a 10-orb shot</b>.</li>
+      <li><b>Your launcher</b> (the crown in your color) sits on the board. Each turn you <b>either tap a neighboring glowing hex to maneuver one step</b> (that uses your whole turn) <b>or pull back from the crown and release to fire</b> — not both.</li>
       <li><b>No aiming line.</b> You don't see where it lands — pull harder to throw farther and <i>feel</i> the distance. Over-pull and it sails off the board (wasted). Closer targets are easy; far ones take touch.</li>
-      <li><b>Shot dial:</b> <span class="k">Sniper</span> = one heavy orb, <span class="k">Burst</span> = a few, <span class="k">Spray</span> = a fan of light orbs that scatter. <i>Spread your seed.</i></li>
+      <li><b>Value dial:</b> sets how much each shot is worth (1–4). It's always the same flick — a low value just trickles in, a high one lands heavier. Lower values make hexes harder to take over, so the board builds up slowly and deliberately.</li>
+      <li><b>Stone walls</b> block shots — fire into one and your orbs splat dead. Maneuver behind them for cover; you can't move onto or through them.</li>
       <li><b>Read the light, not numbers.</b> A hex glows brighter the fuller it is; at full brightness it <b>overloads</b>, bursting into its neighbors and claiming them. Chains ripple out. You have to sense when one's about to go.</li>
-      <li><b>Goal:</b> be the last color with orbs on the board.</li>
+      <li><b>Knock out a launcher to win.</b> Land an orb on an enemy crown's hex — or catch it in a burst — and that launcher is destroyed; you absorb all its territory. <b>Last launcher standing wins.</b> Enemy crowns show a red target ring. <i>Guard your king; hunt theirs.</i></li>
+      <li><b>Why maneuver?</b> Your crown moving one hex is your whole turn, but it lets you <b>dodge a shot or duck behind a wall</b> when someone's ranging in on you.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v2 — on-board launcher + live physics. Next: two-finger rotate aim, hold-to-charge lob arc, and a capturable king.</p>
+    <p style="color:#8e9ab8;font-size:12px">v3 — value dial, stone walls, one-hex maneuver, capturable launcher. Next: two-finger rotate aim + hold-to-charge lob arc; maybe a tougher king (more than one hit).</p>
   </details>
   <footer>Reposition, pull back, let it fly — and feel the distance.</footer>
 </div>
 <script>
 const COLORS=[{n:'Cyan',c:'#22d3ee'},{n:'Rose',c:'#fb7185'},{n:'Amber',c:'#f5b53d'},{n:'Violet',c:'#a78bfa'}];
-const N=3, HEXR=30, ENERGY=10, KINGMOVE=2, FRICTION=0.915, POWER=0.27, MAXPULL=185;
+const N=3, HEXR=30, KINGMOVE=1, FRICTION=0.915, POWER=0.27, MAXPULL=185;
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 
 /* ---------- ENGINE (instant chain reaction; copied into the node test) ---------- */
@@ -93,8 +95,8 @@ function layout(){
 function nearestHex(x,y){let bi=-1,bd=1e9;for(let i=0;i<centers.length;i++){if(cells[i].isVoid)continue;const d=(centers[i].x-x)**2+(centers[i].y-y)**2;if(d<bd){bd=d;bi=i;}}return bi;}
 function nearestHexWithin(x,y,maxD){const i=nearestHex(x,y);if(i<0)return -1;return Math.hypot(centers[i].x-x,centers[i].y-y)<=maxD?i:-1;}
 
-let settings={players:2,spread:'burst',seats:[false,true,false,false]};
-let S=null,kings=[],proj=[],down=null,pull=null,pulling=false,reachSet=new Set(),busy=false,gen=0;
+let settings={players:2,value:2,seats:[false,true,false,false]};
+let S=null,kings=[],wallHexes=[],proj=[],down=null,pull=null,pulling=false,reachSet=new Set(),busy=false,gen=0;
 const isHuman=t=>t===0;
 function newGame(){
   const coords=layout();const np=settings.players;
@@ -102,14 +104,19 @@ function newGame(){
   kings=[];for(let t=0;t<np;t++){const ang=Math.PI/2+2*Math.PI*t/np;const px=boardCx+Math.cos(ang)*boardRad*0.8,py=boardCy+Math.sin(ang)*boardRad*0.8;
     let hx=nearestHex(px,py);while(kings.some(k=>k.hex===hx)){const nb=adj[hx];hx=nb[(Math.random()*nb.length)|0];}
     kings.push({hex:hx});cells[hx].owner=t;cells[hx].count=2;}
-  S={players:np,current:0,ai:settings.seats.slice(0,np),hasFired:Array(np).fill(false),alive:Array(np).fill(true),turnMoved:false,over:false,winner:null,gen:(S?S.gen+1:1)};
+  wallHexes=[];let wt=0;
+  while(wallHexes.length<2&&wt++<80){const idx=(Math.random()*cells.length)|0,q=coords[idx][0],r=coords[idx][1];
+    if(q===0&&r===0)continue;const midx=coords.findIndex(c=>c[0]===-q&&c[1]===-r);if(midx<0||midx===idx)continue;
+    if([idx,midx].some(x=>cells[x].isVoid||kings.some(k=>k.hex===x)||adj[x].some(n=>kings.some(k=>k.hex===n))))continue;
+    cells[idx].isVoid=true;cells[midx].isVoid=true;wallHexes.push(idx,midx);}
+  S={players:np,current:0,ai:settings.seats.slice(0,np),hasFired:Array(np).fill(false),alive:Array(np).fill(true),turnMoved:false,over:false,winner:null,turns:0,cap:np*50,byTerritory:false,gen:(S?S.gen+1:1)};
   gen++;busy=false;down=null;pull=null;pulling=false;proj=[];banner.classList.remove('show');
   beginTurn();
 }
 function beginTurn(){
   renderScore();
   if(S.ai[S.current]){reachSet=new Set();status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is ranging in…`;scheduleAI();}
-  else{S.turnMoved=false;reachSet=kingReach(S.current);status.innerHTML=`<b>${COLORS[S.current].n}</b> — tap a glowing hex to reposition, then pull back &amp; release to fire.`;}
+  else{S.turnMoved=false;reachSet=kingReach(S.current);status.innerHTML=`<b>${COLORS[S.current].n}</b> — tap a glowing hex to <b>maneuver</b> (1 step, ends turn), or <b>pull back &amp; fire</b>.`;}
 }
 function kingReach(me){const start=kings[me].hex,seen={[start]:0};let fr=[start];
   const blocked=i=>{if(cells[i].isVoid)return true;const o=cells[i].owner;if(o!=null&&o!==me&&cells[i].count>0)return true;for(let p=0;p<S.players;p++)if(p!==me&&S.alive[p]&&kings[p].hex===i)return true;return false;};
@@ -129,7 +136,10 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function draw(){
   ctx.clearRect(0,0,760,560);
   const g=ctx.createRadialGradient(380,280,40,380,280,360);g.addColorStop(0,'#0e1730');g.addColorStop(1,'#080d1a');ctx.fillStyle=g;ctx.fillRect(0,0,760,560);
-  for(let i=0;i<cells.length;i++){const c=cells[i],ce=centers[i];if(c.isVoid){ctx.fillStyle='#05080f';hexPath(ce.x,ce.y,HEXR-3);ctx.fill();continue;}
+  for(let i=0;i<cells.length;i++){const c=cells[i],ce=centers[i];
+    if(c.isVoid){hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#475066';ctx.fill();ctx.strokeStyle='#2a3142';ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,.10)';hexPath(ce.x,ce.y-3,HEXR-8);ctx.fill();
+      ctx.fillStyle='rgba(0,0,0,.22)';hexPath(ce.x,ce.y+4,HEXR-9);ctx.fill();continue;}
     hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#141d36';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.stroke();
     if(reachSet.has(i)&&!busy&&!pulling){hexPath(ce.x,ce.y,HEXR-7);ctx.fillStyle='rgba(120,215,255,.12)';ctx.fill();ctx.strokeStyle='rgba(120,215,255,.4)';ctx.lineWidth=1.5;ctx.stroke();}
     if(c.owner!=null&&c.count>0){const cm=critMass(cells,adj,i),frac=Math.min(1,c.count/cm),col=COLORS[c.owner].c,step=Math.min(5,Math.max(1,Math.round(frac*5)));
@@ -143,6 +153,8 @@ function draw(){
   for(let p=0;p<S.players;p++){if(!S.alive[p])continue;const ce=centers[kings[p].hex],col=COLORS[p].c,active=p===S.current&&!S.over;
     ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.arc(ce.x+1,ce.y+3,12,0,7);ctx.fill();
     if(active){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/300);ctx.beginPath();ctx.arc(ce.x,ce.y,17,0,7);ctx.stroke();ctx.globalAlpha=1;}
+    else if(!S.over&&isHuman(S.current)&&p!==S.current){ctx.strokeStyle='rgba(255,120,120,.5)';ctx.lineWidth=1.4;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(ce.x,ce.y,15,0,7);ctx.stroke();ctx.setLineDash([]);
+      ctx.strokeStyle='rgba(255,120,120,.5)';ctx.beginPath();ctx.moveTo(ce.x-18,ce.y);ctx.lineTo(ce.x-12,ce.y);ctx.moveTo(ce.x+12,ce.y);ctx.lineTo(ce.x+18,ce.y);ctx.stroke();}
     drawCrown(ce.x,ce.y,col);}
   // slingshot band (no landing preview)
   if(pulling&&pull&&!busy&&isHuman(S.current)){const ce=centers[kings[S.current].hex];const dx=pull.x-ce.x,dy=pull.y-ce.y;const m=Math.min(Math.hypot(dx,dy),MAXPULL);const t=m/MAXPULL;
@@ -158,9 +170,10 @@ function drawCrown(x,y,col){ctx.fillStyle=col;ctx.strokeStyle='#06141a';ctx.line
 function loop(){
   if(S){
     if(proj.length){for(const p of proj){p.x+=p.vx;p.y+=p.vy;p.vx*=FRICTION;p.vy*=FRICTION;p.trail.push({x:p.x,y:p.y});if(p.trail.length>9)p.trail.shift();
+        for(const wi of wallHexes){if(Math.hypot(p.x-centers[wi].x,p.y-centers[wi].y)<HEXR*0.8){p.done=true;p.blocked=true;}}
         const sp=Math.hypot(p.vx,p.vy),onB=Math.hypot(p.x-boardCx,p.y-boardCy)<boardRad+HEXR;if(sp<0.55||!onB)p.done=true;}
       const settled=proj.filter(p=>p.done);
-      for(const p of settled){const hi=nearestHexWithin(p.x,p.y,HEXR*1.05);if(hi>=0){landEnergy(cells,hi,p.team,p.e);cells[hi]._boom=true;setTimeout(()=>{if(cells[hi])cells[hi]._boom=false;},170);}}
+      for(const p of settled){if(p.blocked)continue;const hi=nearestHexWithin(p.x,p.y,HEXR*1.05);if(hi>=0){landEnergy(cells,hi,p.team,p.e);cells[hi]._boom=true;setTimeout(()=>{if(cells[hi])cells[hi]._boom=false;},170);}}
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
     }
@@ -174,44 +187,49 @@ cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||!isHuman(S.current))r
 cv.addEventListener('pointermove',e=>{if(!down||busy)return;const p=xy(e);if(Math.hypot(p.x-down.x,p.y-down.y)>12)pulling=true;if(pulling)pull=p;});
 cv.addEventListener('pointerup',e=>{if(!down||busy){down=null;return;}const up=xy(e);
   if(pulling){fire();pulling=false;pull=null;down=null;return;}
-  // tap → move launcher
+  // tap → maneuver one hex; this uses your whole turn
   const hex=nearestHexWithin(up.x,up.y,HEXR);
-  if(!S.turnMoved&&hex>=0&&reachSet.has(hex)){kings[S.current].hex=hex;S.turnMoved=true;reachSet=new Set();status.innerHTML=`Launcher moved. Now <b>pull back &amp; release</b> to fire.`;}
+  if(hex>=0&&reachSet.has(hex)){const me=S.current;kings[me].hex=hex;cells[hex].owner=me;if(cells[hex].count<1)cells[hex].count=1;reachSet=new Set();pull=null;down=null;finish(me);return;}
   down=null;});
 function fire(){
   const team=S.current,ce=centers[kings[team].hex];const dx=ce.x-pull.x,dy=ce.y-pull.y;let m=Math.hypot(dx,dy);
   if(m<10){return;} busy=true;reachSet=new Set();m=Math.min(m,MAXPULL);const speed=m*POWER,ang=Math.atan2(dy,dx);
-  const NP=settings.spread==='sniper'?1:(settings.spread==='burst'?3:7),en=distribute(ENERGY,NP);
-  proj=[];for(let k=0;k<NP;k++){const aj=ang+(Math.random()-.5)*(NP===1?0.05:0.55),sj=speed*(0.82+Math.random()*0.36);
-    proj.push({x:ce.x,y:ce.y,vx:Math.cos(aj)*sj,vy:Math.sin(aj)*sj,e:en[k],team,trail:[],done:false});}
+  const V=Math.max(1,settings.value|0);
+  proj=[];for(let k=0;k<V;k++){const aj=ang+(Math.random()-.5)*0.16,sj=speed*(0.9+Math.random()*0.2);
+    proj.push({x:ce.x,y:ce.y,vx:Math.cos(aj)*sj,vy:Math.sin(aj)*sj,e:1,team,trail:[],done:false});}
 }
 async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;busy=false;finish(S.current);}
 async function animateChain(myGen){let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
   ex.forEach(i=>cells[i]._boom=true);await delay(150);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);await delay(120);}}
 function finish(team){
-  for(let p=0;p<S.players;p++)if(S.hasFired[p]&&owns(p)===0)S.alive[p]=false;
-  S.hasFired[team]=true;
-  const everyone=S.hasFired.every(Boolean),al=[];for(let p=0;p<S.players;p++)if(S.hasFired[p]&&owns(p)>0)al.push(p);
-  if(everyone&&al.length<=1){S.over=true;S.winner=al.length===1?al[0]:team;renderScore();showBanner();return;}
+  // a launcher whose home hex is seized by an enemy is destroyed; the captor absorbs its territory
+  for(let p=0;p<S.players;p++){if(!S.alive[p])continue;const h=kings[p].hex,o=cells[h].owner;
+    if(o!=null&&o!==p&&cells[h].count>0){S.alive[p]=false;S.lastKill=p;for(const c of cells)if(c.owner===p)c.owner=o;}}
+  S.hasFired[team]=true;S.turns++;
+  const al=[];for(let p=0;p<S.players;p++)if(S.alive[p])al.push(p);
+  if(al.length<=1){S.over=true;S.winner=al.length===1?al[0]:team;renderScore();showBanner();return;}
+  if(S.turns>=S.cap){let w=al[0],bw=-1;for(const p of al){const o=owns(p);if(o>bw){bw=o;w=p;}}S.over=true;S.winner=w;S.byTerritory=true;renderScore();showBanner();return;}
   advance();beginTurn();
 }
-function advance(){let g=0;do{S.current=(S.current+1)%S.players;g++;const skip=S.hasFired[S.current]&&owns(S.current)===0;if(!skip)break;}while(g<S.players*2);}
+function advance(){let g=0;do{S.current=(S.current+1)%S.players;g++;if(S.alive[S.current])break;}while(g<S.players*2);}
 function scheduleAI(){const myGen=gen;setTimeout(()=>{if(myGen!==gen||S.over||busy)return;aiTurn();},460);}
-function aiTurn(){const me=S.current;
-  let tgt=null,best=-1;for(let i=0;i<cells.length;i++){const c=cells[i];if(c.isVoid)continue;if(c.owner!=null&&c.owner!==me&&c.count>best){best=c.count;tgt=i;}}
-  if(tgt==null)for(let i=0;i<cells.length;i++){const c=cells[i];if(c.isVoid)continue;if(c.owner===me&&c.count>best){best=c.count;tgt=i;}}
+function aiTurn(){const me=S.current,V=Math.max(1,settings.value|0),mc=centers[kings[me].hex];
+  // hunt the nearest enemy launcher
+  let tgt=null,bd=1e9;
+  for(let p=0;p<S.players;p++){if(p===me||!S.alive[p])continue;const h=kings[p].hex,dd=Math.hypot(centers[h].x-mc.x,centers[h].y-mc.y);if(dd<bd){bd=dd;tgt=h;}}
+  if(tgt==null){let bestS=-1e9;for(let i=0;i<cells.length;i++){const c=cells[i];if(c.isVoid)continue;const m=critMass(cells,adj,i),after=c.count+V;
+    let s;if(after>=m){s=100+(c.owner!=null&&c.owner!==me?20+c.count:c.count);}else{s=after-m+(c.owner===me?0:-2);}if(s>bestS){bestS=s;tgt=i;}}}
   if(tgt==null)tgt=(Math.random()*cells.length)|0;
-  settings.spread=best>=4?'sniper':'burst';markSeg('spread');
-  const ce=centers[kings[me].hex],T=centers[tgt],ddx=T.x-ce.x,ddy=T.y-ce.y,d=Math.hypot(ddx,ddy);
-  const v0=d*(1-FRICTION)*(0.92+Math.random()*0.16);let pm=Math.min(MAXPULL,v0/POWER),a=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.12;
+  const ce=mc,T=centers[tgt],ddx=T.x-ce.x,ddy=T.y-ce.y,d=Math.hypot(ddx,ddy);
+  const v0=d*(1-FRICTION)*(0.85+Math.random()*0.3);let pm=Math.min(MAXPULL,v0/POWER),a=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.28;
   pull={x:ce.x-Math.cos(a)*pm,y:ce.y-Math.sin(a)*pm};fire();
 }
-function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;bannerSub.textContent='Last color standing.';banner.classList.add('show');}
+function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;bannerSub.textContent=S.byTerritory?'Most territory at the round limit.':'Last launcher standing.';banner.classList.add('show');}
 
 const scoreboard=document.getElementById('scoreboard'),status=document.getElementById('status'),banner=document.getElementById('banner');
 const bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub');
 function markSeg(g){document.querySelectorAll(`.seg[data-group="${g}"] button`).forEach(b=>b.classList.toggle('active',b.dataset.v===String(settings[g])));}
-document.querySelectorAll('.seg').forEach(seg=>{const g=seg.dataset.group;seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{settings[g]=(g==='players')?parseInt(b.dataset.v,10):b.dataset.v;markSeg(g);if(g==='players')renderSeats();}));markSeg(g);});
+document.querySelectorAll('.seg').forEach(seg=>{const g=seg.dataset.group;seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{settings[g]=(g==='players'||g==='value')?parseInt(b.dataset.v,10):b.dataset.v;markSeg(g);if(g==='players')renderSeats();}));markSeg(g);});
 function renderSeats(){const host=document.getElementById('seats');host.innerHTML='';for(let p=0;p<settings.players;p++){if(settings.seats[p]===undefined)settings.seats[p]=false;
   const s=document.createElement('div');s.style.cssText='border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;display:flex;gap:6px;align-items:center';
   const paint=()=>{s.innerHTML=`<span style="width:9px;height:9px;border-radius:50%;background:${COLORS[p].c}"></span><b>${COLORS[p].n}</b><span style="color:var(--muted)">${settings.seats[p]?'AI':'Human'}</span>`;};paint();
