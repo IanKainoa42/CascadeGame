@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>CASCADE · Hex — chain reactions with the clash rule</title>
 <style>
   :root{--bg:#080c18;--panel:#0e1426;--panel2:#131b30;--ink:#e8edf9;--muted:#8e9ab8;--line:rgba(255,255,255,.07)}
@@ -64,6 +64,8 @@
     transform:translate(-50%,-50%);box-shadow:0 0 16px 3px rgba(255,213,106,.65);display:none;z-index:7;animation:hintPulse 1s ease-in-out infinite}
   @keyframes hintPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.13)}}
   #hintTip{min-height:0;color:#ffd56a;font-size:13px;margin:4px 2px 0}#hintTip b{color:#ffe9a8}
+  #timerWrap{display:none;height:8px;border-radius:6px;background:#1a2440;overflow:hidden;margin:8px 0 2px;border:1px solid var(--line)}
+  #timerBar{height:100%;width:100%;background:#22d3ee;transition:width .08s linear}
 
   .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:13px;align-items:center;justify-content:center;border-radius:18px;text-align:center;background:rgba(6,10,20,.76);backdrop-filter:blur(3px);z-index:20}
   .banner.show{display:flex;animation:fade .3s}@keyframes fade{from{opacity:0}to{opacity:1}}
@@ -96,6 +98,8 @@
       <button data-v="calm">Calm</button><button data-v="normal">Normal</button><button data-v="fast">Fast</button></div></div>
     <div class="group"><label>Hint</label><div class="seg" data-group="hint">
       <button data-v="off">Off</button><button data-v="on">On</button></div></div>
+    <div class="group"><label>Memory</label><div class="seg" data-group="memory">
+      <button data-v="off">Off</button><button data-v="8">8s</button><button data-v="5">5s</button></div></div>
     <div class="group"><label>Seats</label><div id="seats"></div></div>
     <button class="btn" id="newGame">New game</button>
   </div>
@@ -107,6 +111,7 @@
     <div class="banner" id="banner"><h2 id="bannerTitle">—</h2><p id="bannerSub"></p><button class="btn" id="bannerBtn">Play again</button></div>
   </div>
 
+  <div id="timerWrap"><div id="timerBar"></div></div>
   <div class="status" id="status"></div>
   <div id="hintTip"></div>
 
@@ -204,8 +209,8 @@ function resolvePure(cells,adj,crackLimit,mode){
 }
 /* ---------- END ENGINE ---------- */
 
-let settings={players:2,size:'S',capture:'clash',decay:'normal',speed:'normal',hint:'off',seats:[false,true,false,false]};
-let state=null,hexEls=[],hintRing=null;
+let settings={players:2,size:'S',capture:'clash',decay:'normal',speed:'normal',hint:'off',memory:'off',seats:[false,true,false,false]};
+let state=null,hexEls=[],hintRing=null,timerSeq=0;
 
 function newGame(){
   const n=settings.players,N=RADIUS[settings.size],R=HEXR[settings.size];
@@ -225,10 +230,10 @@ function newGame(){
     busy:false,gameOver:false,winner:null,status:'',gen:(state?state.gen+1:1),
     W:(maxX-minX)+pad*2,H:(maxY-minY)+pad*2
   };
-  buildBoard();renderAll();
+  buildBoard();renderAll();fitBoard();
   banner.classList.remove('show');
   state.status=state.ai[0]?'':`<b>${COLORS[0].name}</b> to move.`;renderStatus();
-  if(state.ai[state.current])scheduleAI();
+  if(state.ai[state.current])scheduleAI(); else startTurnTimer();
 }
 
 function buildBoard(){
@@ -255,7 +260,8 @@ function renderAll(){
     const cell=state.cells[i],el=hexEls[i];
     el.className='hex';
     if(cell.isVoid){el.classList.add('void');el.textContent='';el.style.background='#05080f';continue;}
-    const orb=cell.owner!=null?COLORS[cell.owner].orb:'#6b7aa0';
+    const masked = settings.memory!=='off' && cell.owner!=null && cell.owner!==state.current && !state.gameOver;
+    const orb = cell.owner==null ? '#6b7aa0' : (masked ? '#94a0bb' : COLORS[cell.owner].orb);
     el.style.setProperty('--orb',orb);
     el.style.background=cell.owner!=null?rgba(orb,.17):'#18213c';
     el.style.color=cell.owner!=null?orb:'#46527a';
@@ -276,7 +282,8 @@ function renderScore(){
     chip.className='pchip'+(p===state.current&&!state.gameOver?' cur':'')+(!state.alive[p]?' dead':'');
     chip.style.color=col;chip.style.borderColor=rgba(col,.45);chip.style.background=rgba(col,.10);
     chip.style.boxShadow=(p===state.current&&!state.gameOver)?`0 0 0 1.5px ${col},0 0 18px -4px ${col}`:'none';
-    chip.innerHTML=`<span class="pdot" style="background:${col}"></span><span>${COLORS[p].name}</span><span class="you">${state.ai[p]?'AI':'You'}</span><span class="pscore">${ownsCount(p)}</span>`;
+    const sc=(settings.memory!=='off'&&p!==state.current&&!state.gameOver)?'?':ownsCount(p);
+    chip.innerHTML=`<span class="pdot" style="background:${col}"></span><span>${COLORS[p].name}</span><span class="you">${state.ai[p]?'AI':'You'}</span><span class="pscore">${sc}</span>`;
     scoreboard.appendChild(chip);
   }
 }
@@ -293,7 +300,8 @@ function onClick(i){
 }
 async function doMove(i){
   if(state.busy||state.gameOver)return;
-  state.busy=true;const mover=state.current,myGen=state.gen;
+  state.busy=true;state.tkn=++timerSeq;if(timerWrap)timerWrap.style.display='none';
+  const mover=state.current,myGen=state.gen;
   const cell=state.cells[i];cell.count++;cell.owner=mover;state.hasMoved[mover]=true;renderAll();
   const res=await animateResolve(myGen);
   if(myGen!==state.gen)return;
@@ -360,7 +368,7 @@ function finishMove(mover,res){
     renderAll();renderStatus();showBanner();return;
   }
   advanceTurn();renderAll();renderStatus();
-  if(!state.gameOver&&state.ai[state.current])scheduleAI();
+  if(!state.gameOver){ if(state.ai[state.current])scheduleAI(); else startTurnTimer(); }
 }
 function advanceTurn(){
   let g=0;
@@ -432,11 +440,48 @@ function showBanner(){
 }
 function delay(ms){return new Promise(r=>setTimeout(r,ms));}
 
+/* ---------- memory-mode turn timer ---------- */
+function startTurnTimer(){
+  if(!state||settings.memory==='off'||state.gameOver||state.busy||state.ai[state.current]){if(timerWrap)timerWrap.style.display='none';return;}
+  const total=parseInt(settings.memory,10)*1000, tok=++timerSeq, start=performance.now();
+  state.tkn=tok; if(timerWrap)timerWrap.style.display='block';
+  (function tick(){
+    if(!state||state.tkn!==tok)return;
+    if(state.busy){requestAnimationFrame(tick);return;}
+    const rem=total-(performance.now()-start);
+    if(timerBar){timerBar.style.width=Math.max(0,rem/total*100)+'%';timerBar.style.background=rem<total*0.3?'#fb7185':(rem<total*0.6?'#f5b53d':'#22d3ee');}
+    if(rem<=0){if(!state.busy&&!state.gameOver&&!state.ai[state.current])autopass();return;}
+    requestAnimationFrame(tick);
+  })();
+}
+function autopass(){
+  if(!state||state.busy||state.gameOver)return;
+  state.tkn=++timerSeq; if(timerWrap)timerWrap.style.display='none';
+  state.status=`⏱ <b>Time!</b> ${COLORS[state.current].name}'s turn skipped — go faster!`;
+  advanceTurn();renderAll();renderStatus();
+  if(!state.gameOver){ if(state.ai[state.current])scheduleAI(); else startTurnTimer(); }
+}
+/* ---------- responsive board fit (iPad) ---------- */
+let fitT=null;
+function fitBoard(){
+  if(!state)return;
+  const wrap=document.querySelector('.board-wrap');board.style.transform='none';wrap.style.height='auto';
+  const top=board.getBoundingClientRect().top;
+  const availW=document.querySelector('.wrap').clientWidth-6;
+  const availH=window.innerHeight-top-96;
+  let s=Math.min(availW/state.W, availH/state.H); if(!isFinite(s)||s<=0)s=1; s=Math.max(0.5,Math.min(s,2.8));
+  board.style.transformOrigin='top center';board.style.transform='scale('+s+')';
+  wrap.style.height=(state.H*s)+'px';
+}
+window.addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fitBoard,80);});
+window.addEventListener('orientationchange',()=>setTimeout(fitBoard,220));
+
 /* ---------- controls ---------- */
 const board=document.getElementById('board'),banner=document.getElementById('banner');
 const bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub');
 const scoreboard=document.getElementById('scoreboard'),status=document.getElementById('status');
 const hintTip=document.getElementById('hintTip');
+const timerWrap=document.getElementById('timerWrap'),timerBar=document.getElementById('timerBar');
 function markSeg(g){document.querySelectorAll(`.seg[data-group="${g}"] button`).forEach(b=>b.classList.toggle('active',b.dataset.v===String(settings[g])));}
 function initSegs(){
   document.querySelectorAll('.seg').forEach(seg=>{
@@ -447,6 +492,7 @@ function initSegs(){
       if(g==='speed'&&state)state.delay=SPEED[settings.speed];
       if(g==='capture'&&state&&!state.busy)state.capture=settings.capture; // applies next resolution
       if(g==='hint'&&state)renderAll();
+      if(g==='memory'&&state){renderAll();if(settings.memory==='off'){state.tkn=++timerSeq;if(timerWrap)timerWrap.style.display='none';}else if(!state.busy&&!state.gameOver&&!state.ai[state.current])startTurnTimer();}
     }));
     markSeg(g);
   });
