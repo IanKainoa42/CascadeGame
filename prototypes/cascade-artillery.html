@@ -11,7 +11,7 @@
     color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;display:flex;justify-content:center;padding:18px 12px 36px;-webkit-user-select:none;user-select:none}
   .wrap{width:100%;max-width:780px}
   header.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-  h1{font-size:24px;letter-spacing:.24em;margin:0;font-weight:800;background:linear-gradient(90deg,#22d3ee,#a78bfa 60%,#fb7185);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h1{font-size:23px;letter-spacing:.22em;margin:0;font-weight:800;background:linear-gradient(90deg,#22d3ee,#a78bfa 60%,#fb7185);-webkit-background-clip:text;background-clip:text;color:transparent}
   .tag{color:var(--muted);font-size:12.5px}
   .controls{display:flex;flex-wrap:wrap;gap:9px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin:12px 0 8px}
   .group{display:flex;align-items:center;gap:7px}.group>label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em}
@@ -36,7 +36,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>CASCADE · ARTILLERY</h1><span class="tag">v1 · drag from your core to aim · release to fire</span></header>
+  <header class="top"><h1>CASCADE · ARTILLERY</h1><span class="tag">move your launcher · pull back &amp; flick · feel the distance</span></header>
   <div class="controls">
     <div class="group"><label>Players</label><div class="seg" data-group="players"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Shot</label><div class="seg" data-group="spread"><button data-v="sniper">Sniper</button><button data-v="burst">Burst</button><button data-v="spray">Spray</button></div></div>
@@ -51,69 +51,70 @@
   <details class="help">
     <summary>How to play</summary>
     <ul>
-      <li><b>You fire from your core</b> (the glowing emplacement on your side). On your turn, <b>drag out from the board and release</b> to lob a <b>10-orb shot</b>.</li>
-      <li><b>Concentration (Shot dial):</b> <span class="k">Sniper</span> dumps all 10 into one hex (instant overload), <span class="k">Burst</span> splits across a few, <span class="k">Spray</span> scatters singles wide. <i>Spread your seed.</i></li>
-      <li><b>Distance matters:</b> hexes near your core are easy to hit; far shots <b>scatter</b> — aim carefully or walk your fire closer first.</li>
-      <li><b>No numbers — read the light.</b> A hex glows brighter the fuller it is; at full <b>brightness it overloads</b>, bursting into its neighbors and <b>capturing</b> them for your color. Chains ripple out. You have to <i>sense</i> when one's about to go.</li>
+      <li><b>Your launcher</b> (the crown in your color) sits on the board. Each turn you may first <b>tap a nearby glowing hex to move it</b> (up to 2 steps) — then <b>pull back from it and release to flick a 10-orb shot</b>.</li>
+      <li><b>No aiming line.</b> You don't see where it lands — pull harder to throw farther and <i>feel</i> the distance. Over-pull and it sails off the board (wasted). Closer targets are easy; far ones take touch.</li>
+      <li><b>Shot dial:</b> <span class="k">Sniper</span> = one heavy orb, <span class="k">Burst</span> = a few, <span class="k">Spray</span> = a fan of light orbs that scatter. <i>Spread your seed.</i></li>
+      <li><b>Read the light, not numbers.</b> A hex glows brighter the fuller it is; at full brightness it <b>overloads</b>, bursting into its neighbors and claiming them. Chains ripple out. You have to sense when one's about to go.</li>
       <li><b>Goal:</b> be the last color with orbs on the board.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v1 core. Coming next: two-finger rotate aiming + hold-to-charge lob height/arc.</p>
+    <p style="color:#8e9ab8;font-size:12px">v2 — on-board launcher + live physics. Next: two-finger rotate aim, hold-to-charge lob arc, and a capturable king.</p>
   </details>
-  <footer>Aim from your core · sniper, burst, or spray · feel the light before it blows.</footer>
+  <footer>Reposition, pull back, let it fly — and feel the distance.</footer>
 </div>
 <script>
 const COLORS=[{n:'Cyan',c:'#22d3ee'},{n:'Rose',c:'#fb7185'},{n:'Amber',c:'#f5b53d'},{n:'Violet',c:'#a78bfa'}];
-const N=3, HEXR=30, ENERGY=10, CRACK=99;
+const N=3, HEXR=30, ENERGY=10, KINGMOVE=2, FRICTION=0.915, POWER=0.27, MAXPULL=185;
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 
-/* ---------- ENGINE (pure; copied into the node test) ---------- */
+/* ---------- ENGINE (instant chain reaction; copied into the node test) ---------- */
 function genCoords(n){const a=[];for(let q=-n;q<=n;q++)for(let r=-n;r<=n;r++)if(Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=n)a.push([q,r]);return a;}
 function buildAdj(coords){const key=(q,r)=>q+','+r,idx=new Map();coords.forEach((c,i)=>idx.set(key(c[0],c[1]),i));
   return coords.map(([q,r])=>{const o=[];for(const[dq,dr]of DIRS){const j=idx.get(key(q+dq,r+dr));if(j!==undefined)o.push(j);}return o;});}
 function critMass(cells,adj,i){let n=0;for(const k of adj[i])if(!cells[k].isVoid)n++;return Math.max(1,n);}
 function findExploding(cells,adj){const e=[];for(let i=0;i<cells.length;i++){const x=cells[i];if(!x.isVoid&&x.count>=critMass(cells,adj,i))e.push(i);}return e;}
 function distinctOwners(cells){const s=new Set();for(const x of cells)if(x.count>0&&x.owner!=null)s.add(x.owner);return s;}
-function applyWave(cells,adj,ex){ // instant: a burst converts each neighbor to the burster
-  const inc=new Map();
+function applyWave(cells,adj,ex){const inc=new Map();
   for(const i of ex){const cell=cells[i],cm=critMass(cells,adj,i),owner=cell.owner;cell.count-=cm;if(cell.count<=0){cell.count=0;cell.owner=null;}
     for(const k of adj[i]){if(cells[k].isVoid)continue;let m=inc.get(k);if(!m){m={add:0,owner};inc.set(k,m);}m.add++;m.owner=owner;}}
-  for(const [k,m] of inc){const cell=cells[k];if(cell.isVoid)continue;cell.count+=m.add;cell.owner=m.owner;}
-}
+  for(const [k,m] of inc){const cell=cells[k];if(cell.isVoid)continue;cell.count+=m.add;cell.owner=m.owner;}}
 function resolvePure(cells,adj){let ch=0,g=0;while(g++<100000){if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;ch+=ex.length;applyWave(cells,adj,ex);}return ch;}
-function landEnergy(cells,hex,owner,E){const c=cells[hex];if(c.isVoid)return;c.count+=E;c.owner=owner;} // landing claims the hex
-function shotTargets(adj,landing,spread){
-  if(spread==='sniper')return[landing];
-  if(spread==='burst'){const t=[landing];for(const k of adj[landing]){t.push(k);if(t.length>=3)break;}return t;}
-  const t=[landing,...adj[landing]];return t.slice(0,7);
-}
+function landEnergy(cells,hex,owner,E){const c=cells[hex];if(c.isVoid||E<=0)return;c.count+=E;c.owner=owner;}
 function distribute(E,n){const out=Array(n).fill(0);let i=0,left=E;while(left>0){out[i%n]++;left--;i++;}return out;}
 /* ---------- END ENGINE ---------- */
 
-/* geometry */
-let cells=[],adj=[],centers=[],cores=[],boardCx=0,boardCy=0,boardRad=0;
+let cells=[],adj=[],centers=[],boardCx=0,boardCy=0,boardRad=0;
 function layout(){
   const coords=genCoords(N);adj=buildAdj(coords);
   const pts=coords.map(([q,r])=>({x:Math.sqrt(3)*HEXR*(q+r/2),y:1.5*HEXR*r}));
   let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;pts.forEach(p=>{minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y);});
-  const cw=760,chh=560,ox=cw/2-(minX+maxX)/2,oy=chh/2-(minY+maxY)/2;
-  centers=pts.map(p=>({x:p.x+ox,y:p.y+oy}));
-  boardCx=cw/2;boardCy=chh/2;boardRad=Math.max(maxX-minX,maxY-minY)/2+HEXR;
-  return coords;
+  const ox=380-(minX+maxX)/2,oy=280-(minY+maxY)/2;
+  centers=pts.map(p=>({x:p.x+ox,y:p.y+oy}));boardCx=380;boardCy=280;boardRad=Math.max(maxX-minX,maxY-minY)/2+HEXR;return coords;
 }
-function placeCores(np){cores=[];for(let t=0;t<np;t++){const ang=Math.PI/2+2*Math.PI*t/np;cores.push({x:boardCx+Math.cos(ang)*(boardRad+34),y:boardCy+Math.sin(ang)*(boardRad+34),team:t});}}
-function nearestHex(x,y){let bi=0,bd=1e9;for(let i=0;i<centers.length;i++){if(cells[i].isVoid)continue;const d=(centers[i].x-x)**2+(centers[i].y-y)**2;if(d<bd){bd=d;bi=i;}}return bi;}
+function nearestHex(x,y){let bi=-1,bd=1e9;for(let i=0;i<centers.length;i++){if(cells[i].isVoid)continue;const d=(centers[i].x-x)**2+(centers[i].y-y)**2;if(d<bd){bd=d;bi=i;}}return bi;}
+function nearestHexWithin(x,y,maxD){const i=nearestHex(x,y);if(i<0)return -1;return Math.hypot(centers[i].x-x,centers[i].y-y)<=maxD?i:-1;}
 
-/* state */
 let settings={players:2,spread:'burst',seats:[false,true,false,false]};
-let S=null,aim=null,busy=false,fx=[],gen=0;
+let S=null,kings=[],proj=[],down=null,pull=null,pulling=false,reachSet=new Set(),busy=false,gen=0;
 const isHuman=t=>t===0;
 function newGame(){
-  const coords=layout();const np=settings.players;placeCores(np);
+  const coords=layout();const np=settings.players;
   cells=coords.map(()=>({owner:null,count:0,isVoid:false}));
-  S={players:np,current:0,ai:settings.seats.slice(0,np),hasFired:Array(np).fill(false),alive:Array(np).fill(true),over:false,winner:null,gen:(S?S.gen+1:1)};
-  gen++;busy=false;aim=null;fx=[];banner.classList.remove('show');
-  renderScore();status.innerHTML=S.ai[0]?'':`<b>${COLORS[0].n}</b> — drag from your core to aim, release to fire.`;
-  if(S.ai[S.current])scheduleAI();
+  kings=[];for(let t=0;t<np;t++){const ang=Math.PI/2+2*Math.PI*t/np;const px=boardCx+Math.cos(ang)*boardRad*0.8,py=boardCy+Math.sin(ang)*boardRad*0.8;
+    let hx=nearestHex(px,py);while(kings.some(k=>k.hex===hx)){const nb=adj[hx];hx=nb[(Math.random()*nb.length)|0];}
+    kings.push({hex:hx});cells[hx].owner=t;cells[hx].count=2;}
+  S={players:np,current:0,ai:settings.seats.slice(0,np),hasFired:Array(np).fill(false),alive:Array(np).fill(true),turnMoved:false,over:false,winner:null,gen:(S?S.gen+1:1)};
+  gen++;busy=false;down=null;pull=null;pulling=false;proj=[];banner.classList.remove('show');
+  beginTurn();
+}
+function beginTurn(){
+  renderScore();
+  if(S.ai[S.current]){reachSet=new Set();status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is ranging in…`;scheduleAI();}
+  else{S.turnMoved=false;reachSet=kingReach(S.current);status.innerHTML=`<b>${COLORS[S.current].n}</b> — tap a glowing hex to reposition, then pull back &amp; release to fire.`;}
+}
+function kingReach(me){const start=kings[me].hex,seen={[start]:0};let fr=[start];
+  const blocked=i=>{if(cells[i].isVoid)return true;const o=cells[i].owner;if(o!=null&&o!==me&&cells[i].count>0)return true;for(let p=0;p<S.players;p++)if(p!==me&&S.alive[p]&&kings[p].hex===i)return true;return false;};
+  while(fr.length){const nf=[];for(const i of fr){if(seen[i]>=KINGMOVE)continue;for(const k of adj[i]){if(blocked(k))continue;if(seen[k]!==undefined)continue;seen[k]=seen[i]+1;nf.push(k);}}fr=nf;}
+  delete seen[start];return new Set(Object.keys(seen).map(Number));
 }
 function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){const col=COLORS[p].c,chip=document.createElement('div');
   chip.className='pchip'+(p===S.current&&!S.over?' cur':'')+(!S.alive[p]?' dead':'');chip.style.color=col;chip.style.borderColor=col+'66';chip.style.background=col+'18';
@@ -121,108 +122,92 @@ function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){cons
   chip.innerHTML=`<span class="pdot" style="background:${col}"></span><span>${COLORS[p].n}</span><span class="you">${S.ai[p]?'AI':'You'}</span>`;scoreboard.appendChild(chip);}}
 function owns(p){let s=0;for(const c of cells)if(c.owner===p&&c.count>0)s+=c.count;return s;}
 
-/* render */
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 function hexPath(x,y,R){ctx.beginPath();for(let k=0;k<6;k++){const a=Math.PI/180*(60*k-90),px=x+R*Math.cos(a),py=y+R*Math.sin(a);k?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();}
+function hexA(hex,a){const n=parseInt(hex.slice(1),16);return`rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function draw(){
   ctx.clearRect(0,0,760,560);
   const g=ctx.createRadialGradient(380,280,40,380,280,360);g.addColorStop(0,'#0e1730');g.addColorStop(1,'#080d1a');ctx.fillStyle=g;ctx.fillRect(0,0,760,560);
-  // hexes
   for(let i=0;i<cells.length;i++){const c=cells[i],ce=centers[i];if(c.isVoid){ctx.fillStyle='#05080f';hexPath(ce.x,ce.y,HEXR-3);ctx.fill();continue;}
     hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#141d36';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.stroke();
-    if(c.owner!=null&&c.count>0){const cm=critMass(cells,adj,i);const frac=Math.min(1,c.count/cm);const col=COLORS[c.owner].c;
-      // brightness fill (no numbers): 5 steps
-      const step=Math.min(5,Math.max(1,Math.round(frac*5)));
-      hexPath(ce.x,ce.y,HEXR-4);ctx.fillStyle=hexA(col,0.12+0.16*step);ctx.fill();
-      // glowing core dot scales with brightness
-      const rr=4+step*2.4;const rg=ctx.createRadialGradient(ce.x,ce.y,1,ce.x,ce.y,rr+6);rg.addColorStop(0,'#fff');rg.addColorStop(.3,col);rg.addColorStop(1,hexA(col,0));
-      ctx.fillStyle=rg;ctx.beginPath();ctx.arc(ce.x,ce.y,rr+6,0,7);ctx.fill();
-      ctx.fillStyle=col;ctx.beginPath();ctx.arc(ce.x,ce.y,rr*0.5,0,7);ctx.fill();
-      if(c.count===cm-1){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/180);hexPath(ce.x,ce.y,HEXR-4);ctx.stroke();ctx.globalAlpha=1;}
-    }
+    if(reachSet.has(i)&&!busy&&!pulling){hexPath(ce.x,ce.y,HEXR-7);ctx.fillStyle='rgba(120,215,255,.12)';ctx.fill();ctx.strokeStyle='rgba(120,215,255,.4)';ctx.lineWidth=1.5;ctx.stroke();}
+    if(c.owner!=null&&c.count>0){const cm=critMass(cells,adj,i),frac=Math.min(1,c.count/cm),col=COLORS[c.owner].c,step=Math.min(5,Math.max(1,Math.round(frac*5)));
+      hexPath(ce.x,ce.y,HEXR-4);ctx.fillStyle=hexA(col,0.10+0.16*step);ctx.fill();
+      const rr=4+step*2.4,rg=ctx.createRadialGradient(ce.x,ce.y,1,ce.x,ce.y,rr+6);rg.addColorStop(0,'#fff');rg.addColorStop(.3,col);rg.addColorStop(1,hexA(col,0));
+      ctx.fillStyle=rg;ctx.beginPath();ctx.arc(ce.x,ce.y,rr+6,0,7);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.arc(ce.x,ce.y,rr*0.5,0,7);ctx.fill();
+      if(c.count===cm-1){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/180);hexPath(ce.x,ce.y,HEXR-4);ctx.stroke();ctx.globalAlpha=1;}}
     if(c._boom){ctx.strokeStyle='#fff';ctx.lineWidth=3;hexPath(ce.x,ce.y,HEXR-2);ctx.stroke();}
   }
-  // cores
-  for(const core of cores){const col=COLORS[core.team].c,active=core.team===S.current&&!S.over;
-    ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.arc(core.x+2,core.y+4,15,0,7);ctx.fill();
-    const rg=ctx.createRadialGradient(core.x-3,core.y-4,2,core.x,core.y,15);rg.addColorStop(0,'#fff');rg.addColorStop(.3,col);rg.addColorStop(1,hexA(col,.3));
-    ctx.fillStyle=rg;ctx.beginPath();ctx.arc(core.x,core.y,active?15:11,0,7);ctx.fill();
-    if(active){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/300);ctx.beginPath();ctx.arc(core.x,core.y,20,0,7);ctx.stroke();ctx.globalAlpha=1;}}
-  // aim preview
-  if(aim&&!busy&&!S.over&&isHuman(S.current)){const core=cores[S.current];
-    const dist=Math.hypot(aim.x-core.x,aim.y-core.y);const scatter=clamp((dist-90)/22,0,7);
-    ctx.strokeStyle='rgba(255,255,255,.4)';ctx.setLineDash([6,5]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(core.x,core.y);ctx.lineTo(aim.x,aim.y);ctx.stroke();ctx.setLineDash([]);
-    const li=nearestHex(aim.x,aim.y),lc=centers[li];const tg=shotTargets(adj,li,settings.spread);
-    for(const t of tg){hexPath(centers[t].x,centers[t].y,HEXR-5);ctx.strokeStyle=hexA(COLORS[S.current].c,.8);ctx.lineWidth=2;ctx.stroke();}
-    // scatter ring
-    ctx.strokeStyle='rgba(255,180,80,.45)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(lc.x,lc.y,(scatter+0.5)*HEXR*0.8,0,7);ctx.stroke();
+  // launchers (kings)
+  for(let p=0;p<S.players;p++){if(!S.alive[p])continue;const ce=centers[kings[p].hex],col=COLORS[p].c,active=p===S.current&&!S.over;
+    ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.arc(ce.x+1,ce.y+3,12,0,7);ctx.fill();
+    if(active){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/300);ctx.beginPath();ctx.arc(ce.x,ce.y,17,0,7);ctx.stroke();ctx.globalAlpha=1;}
+    drawCrown(ce.x,ce.y,col);}
+  // slingshot band (no landing preview)
+  if(pulling&&pull&&!busy&&isHuman(S.current)){const ce=centers[kings[S.current].hex];const dx=pull.x-ce.x,dy=pull.y-ce.y;const m=Math.min(Math.hypot(dx,dy),MAXPULL);const t=m/MAXPULL;
+    ctx.strokeStyle=`rgba(${Math.round(120+135*t)},${Math.round(200-120*t)},${Math.round(120-60*t)},.8)`;ctx.lineWidth=2+3*t;ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(ce.x+dx/Math.hypot(dx,dy||1)*m,ce.y+dy/Math.hypot(dx,dy||1)*m);ctx.stroke();
+    ctx.fillStyle=COLORS[S.current].c;ctx.beginPath();ctx.arc(ce.x,ce.y,5+3*t,0,7);ctx.fill();}
+  // projectiles
+  for(const f of proj){for(let i=0;i<f.trail.length;i++){const tt=f.trail[i];ctx.globalAlpha=(i/f.trail.length)*.5;ctx.fillStyle=COLORS[f.team].c;ctx.beginPath();ctx.arc(tt.x,tt.y,3,0,7);ctx.fill();}ctx.globalAlpha=1;
+    const rg=ctx.createRadialGradient(f.x,f.y,1,f.x,f.y,7);rg.addColorStop(0,'#fff');rg.addColorStop(.4,COLORS[f.team].c);rg.addColorStop(1,hexA(COLORS[f.team].c,0));ctx.fillStyle=rg;ctx.beginPath();ctx.arc(f.x,f.y,7,0,7);ctx.fill();}
+}
+function drawCrown(x,y,col){ctx.fillStyle=col;ctx.strokeStyle='#06141a';ctx.lineWidth=1.5;ctx.beginPath();
+  ctx.moveTo(x-9,y+6);ctx.lineTo(x-9,y-3);ctx.lineTo(x-4,y+1);ctx.lineTo(x,y-6);ctx.lineTo(x+4,y+1);ctx.lineTo(x+9,y-3);ctx.lineTo(x+9,y+6);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff';ctx.globalAlpha=.85;ctx.beginPath();ctx.arc(x,y-6,1.6,0,7);ctx.arc(x-9,y-3,1.4,0,7);ctx.arc(x+9,y-3,1.4,0,7);ctx.fill();ctx.globalAlpha=1;}
+function loop(){
+  if(S){
+    if(proj.length){for(const p of proj){p.x+=p.vx;p.y+=p.vy;p.vx*=FRICTION;p.vy*=FRICTION;p.trail.push({x:p.x,y:p.y});if(p.trail.length>9)p.trail.shift();
+        const sp=Math.hypot(p.vx,p.vy),onB=Math.hypot(p.x-boardCx,p.y-boardCy)<boardRad+HEXR;if(sp<0.55||!onB)p.done=true;}
+      const settled=proj.filter(p=>p.done);
+      for(const p of settled){const hi=nearestHexWithin(p.x,p.y,HEXR*1.05);if(hi>=0){landEnergy(cells,hi,p.team,p.e);cells[hi]._boom=true;setTimeout(()=>{if(cells[hi])cells[hi]._boom=false;},170);}}
+      proj=proj.filter(p=>!p.done);
+      if(proj.length===0&&busy)onVolley();
+    }
+    draw();
   }
-  // projectiles
-  for(const f of fx){ctx.fillStyle=COLORS[f.team].c;const p=f.t;const x=f.x0+(f.x1-f.x0)*p,y=f.y0+(f.y1-f.y0)*p-Math.sin(p*Math.PI)*f.arc;
-    const rg=ctx.createRadialGradient(x,y,1,x,y,7);rg.addColorStop(0,'#fff');rg.addColorStop(.4,COLORS[f.team].c);rg.addColorStop(1,hexA(COLORS[f.team].c,0));ctx.fillStyle=rg;ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill();}
+  requestAnimationFrame(loop);
 }
-function hexA(hex,a){const n=parseInt(hex.slice(1),16);return`rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;}
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function loop(){if(S){for(const f of fx)f.t=Math.min(1,f.t+1/(f.dur*60));draw();}requestAnimationFrame(loop);}
-
-/* fire */
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
 function xy(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(760/r.width),y:(e.clientY-r.top)*(560/r.height)};}
-cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||!isHuman(S.current))return;aim=xy(e);cv.setPointerCapture(e.pointerId);});
-cv.addEventListener('pointermove',e=>{if(aim&&!busy)aim=xy(e);});
-cv.addEventListener('pointerup',e=>{if(!aim||busy||S.over||!isHuman(S.current)){aim=null;return;}const a=aim;aim=null;fire(a.x,a.y);});
-
-function computeShot(aimX,aimY,team){
-  const core=cores[team];const dist=Math.hypot(aimX-core.x,aimY-core.y);
-  const scatter=clamp((dist-90)/22,0,7);
-  let li=nearestHex(aimX,aimY);
-  // distance scatter: walk landing along random neighbors
-  const steps=Math.round(Math.random()*scatter*0.7);
-  for(let s=0;s<steps;s++){const nb=adj[li].filter(k=>!cells[k].isVoid);if(!nb.length)break;li=nb[(Math.random()*nb.length)|0];}
-  const tg=shotTargets(adj,li,settings.spread).filter(k=>!cells[k].isVoid);
-  const en=distribute(ENERGY,tg.length);
-  return {targets:tg,energies:en,core};
+cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||!isHuman(S.current))return;down=xy(e);pulling=false;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(!down||busy)return;const p=xy(e);if(Math.hypot(p.x-down.x,p.y-down.y)>12)pulling=true;if(pulling)pull=p;});
+cv.addEventListener('pointerup',e=>{if(!down||busy){down=null;return;}const up=xy(e);
+  if(pulling){fire();pulling=false;pull=null;down=null;return;}
+  // tap → move launcher
+  const hex=nearestHexWithin(up.x,up.y,HEXR);
+  if(!S.turnMoved&&hex>=0&&reachSet.has(hex)){kings[S.current].hex=hex;S.turnMoved=true;reachSet=new Set();status.innerHTML=`Launcher moved. Now <b>pull back &amp; release</b> to fire.`;}
+  down=null;});
+function fire(){
+  const team=S.current,ce=centers[kings[team].hex];const dx=ce.x-pull.x,dy=ce.y-pull.y;let m=Math.hypot(dx,dy);
+  if(m<10){return;} busy=true;reachSet=new Set();m=Math.min(m,MAXPULL);const speed=m*POWER,ang=Math.atan2(dy,dx);
+  const NP=settings.spread==='sniper'?1:(settings.spread==='burst'?3:7),en=distribute(ENERGY,NP);
+  proj=[];for(let k=0;k<NP;k++){const aj=ang+(Math.random()-.5)*(NP===1?0.05:0.55),sj=speed*(0.82+Math.random()*0.36);
+    proj.push({x:ce.x,y:ce.y,vx:Math.cos(aj)*sj,vy:Math.sin(aj)*sj,e:en[k],team,trail:[],done:false});}
 }
-async function fire(aimX,aimY){
-  busy=true;const team=S.current,myGen=gen;const shot=computeShot(aimX,aimY,team);
-  // projectiles
-  fx=shot.targets.map(t=>({team,x0:shot.core.x,y0:shot.core.y,x1:centers[t].x,y1:centers[t].y,t:0,dur:0.55,arc:60+Math.random()*30}));
-  await delay(560);if(myGen!==gen)return;fx=[];
-  for(let k=0;k<shot.targets.length;k++)landEnergy(cells,shot.targets[k],team,shot.energies[k]);
-  S.hasFired[team]=true;
-  await animateChain(myGen);if(myGen!==gen)return;
-  busy=false;finish(team);
-}
-async function animateChain(myGen){let guard=0;
-  while(guard++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
-    ex.forEach(i=>cells[i]._boom=true);await delay(150);if(myGen!==gen)return;
-    // tracer projectiles from bursting hex to neighbors
-    for(const i of ex){const owner=cells[i].owner;for(const k of adj[i]){if(cells[k].isVoid)continue;fx.push({team:owner==null?S.current:owner,x0:centers[i].x,y0:centers[i].y,x1:centers[k].x,y1:centers[k].y,t:0,dur:0.22,arc:0});}}
-    await delay(120);applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);fx=[];await delay(120);}
-}
+async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;busy=false;finish(S.current);}
+async function animateChain(myGen){let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
+  ex.forEach(i=>cells[i]._boom=true);await delay(150);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);await delay(120);}}
 function finish(team){
   for(let p=0;p<S.players;p++)if(S.hasFired[p]&&owns(p)===0)S.alive[p]=false;
-  const everyone=S.hasFired.every(Boolean),aliveFired=[];for(let p=0;p<S.players;p++)if(S.hasFired[p]&&owns(p)>0)aliveFired.push(p);
-  if(everyone&&aliveFired.length<=1){S.over=true;S.winner=aliveFired.length===1?aliveFired[0]:team;renderScore();showBanner();return;}
-  advance();renderScore();
-  if(S.ai[S.current])scheduleAI();
-  else status.innerHTML=`<b>${COLORS[S.current].n}</b> — your shot. Drag from your core, release to fire.`;
+  S.hasFired[team]=true;
+  const everyone=S.hasFired.every(Boolean),al=[];for(let p=0;p<S.players;p++)if(S.hasFired[p]&&owns(p)>0)al.push(p);
+  if(everyone&&al.length<=1){S.over=true;S.winner=al.length===1?al[0]:team;renderScore();showBanner();return;}
+  advance();beginTurn();
 }
 function advance(){let g=0;do{S.current=(S.current+1)%S.players;g++;const skip=S.hasFired[S.current]&&owns(S.current)===0;if(!skip)break;}while(g<S.players*2);}
-function scheduleAI(){const myGen=gen;status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is ranging in…`;
-  setTimeout(()=>{if(myGen!==gen||S.over||busy)return;aiFire();},420);}
-function aiFire(){const me=S.current;
-  // aim at the enemy hex with most orbs, else any enemy, else build near own
-  let tgt=null,best=-1;for(let i=0;i<cells.length;i++){const c=cells[i];if(c.isVoid)continue;
-    if(c.owner!=null&&c.owner!==me){if(c.count>best){best=c.count;tgt=i;}}}
-  if(tgt==null){for(let i=0;i<cells.length;i++){const c=cells[i];if(c.isVoid)continue;if(c.owner===me&&c.count>best){best=c.count;tgt=i;}}}
-  if(tgt==null){tgt=(Math.random()*cells.length)|0;}
+function scheduleAI(){const myGen=gen;setTimeout(()=>{if(myGen!==gen||S.over||busy)return;aiTurn();},460);}
+function aiTurn(){const me=S.current;
+  let tgt=null,best=-1;for(let i=0;i<cells.length;i++){const c=cells[i];if(c.isVoid)continue;if(c.owner!=null&&c.owner!==me&&c.count>best){best=c.count;tgt=i;}}
+  if(tgt==null)for(let i=0;i<cells.length;i++){const c=cells[i];if(c.isVoid)continue;if(c.owner===me&&c.count>best){best=c.count;tgt=i;}}
+  if(tgt==null)tgt=(Math.random()*cells.length)|0;
   settings.spread=best>=4?'sniper':'burst';markSeg('spread');
-  fire(centers[tgt].x,centers[tgt].y);
+  const ce=centers[kings[me].hex],T=centers[tgt],ddx=T.x-ce.x,ddy=T.y-ce.y,d=Math.hypot(ddx,ddy);
+  const v0=d*(1-FRICTION)*(0.92+Math.random()*0.16);let pm=Math.min(MAXPULL,v0/POWER),a=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.12;
+  pull={x:ce.x-Math.cos(a)*pm,y:ce.y-Math.sin(a)*pm};fire();
 }
 function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;bannerSub.textContent='Last color standing.';banner.classList.add('show');}
-function delay(ms){return new Promise(r=>setTimeout(r,ms));}
 
-/* controls */
 const scoreboard=document.getElementById('scoreboard'),status=document.getElementById('status'),banner=document.getElementById('banner');
 const bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub');
 function markSeg(g){document.querySelectorAll(`.seg[data-group="${g}"] button`).forEach(b=>b.classList.toggle('active',b.dataset.v===String(settings[g])));}
@@ -230,7 +215,7 @@ document.querySelectorAll('.seg').forEach(seg=>{const g=seg.dataset.group;seg.qu
 function renderSeats(){const host=document.getElementById('seats');host.innerHTML='';for(let p=0;p<settings.players;p++){if(settings.seats[p]===undefined)settings.seats[p]=false;
   const s=document.createElement('div');s.style.cssText='border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;display:flex;gap:6px;align-items:center';
   const paint=()=>{s.innerHTML=`<span style="width:9px;height:9px;border-radius:50%;background:${COLORS[p].c}"></span><b>${COLORS[p].n}</b><span style="color:var(--muted)">${settings.seats[p]?'AI':'Human'}</span>`;};paint();
-  s.addEventListener('click',()=>{settings.seats[p]=!settings.seats[p];paint();if(S&&p<S.players){S.ai[p]=settings.seats[p];renderScore();if(!busy&&!S.over&&S.ai[S.current])scheduleAI();}});host.appendChild(s);}}
+  s.addEventListener('click',()=>{settings.seats[p]=!settings.seats[p];paint();if(S&&p<S.players){S.ai[p]=settings.seats[p];renderScore();if(!busy&&!S.over&&S.ai[S.current])scheduleAI();else if(!busy&&!S.over&&!S.ai[S.current])beginTurn();}});host.appendChild(s);}}
 document.getElementById('newGame').addEventListener('click',newGame);
 document.getElementById('bannerBtn').addEventListener('click',newGame);
 renderSeats();newGame();requestAnimationFrame(loop);
