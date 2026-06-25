@@ -40,7 +40,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>CASCADE · DISC</h1><span class="tag">swipe to throw · flick in an arc to curve it · bend it around walls</span></header>
+  <header class="top"><h1>CASCADE · DISC</h1><span class="tag">curve it · bank off the rim · you must move every turn</span></header>
   <div class="controls">
     <div class="group"><label>Players</label><div class="seg" data-group="players"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Board</label><div class="seg" data-group="board"><button data-v="3">S</button><button data-v="4">M</button><button data-v="5">L</button></div></div>
@@ -48,7 +48,7 @@
     <div class="group"><label>Value</label><div class="seg" data-group="value"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Walls</label><div class="seg" data-group="walls"><button data-v="0">0</button><button data-v="2">2</button><button data-v="4">4</button><button data-v="6">6</button></div></div>
     <div class="group"><label>King HP</label><div class="seg" data-group="kingHP"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
-    <div class="group"><label>Bounce</label><div class="seg" data-group="bounce"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <div class="group"><label>Wall clear</label><div class="seg" data-group="clear"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Seats</label><div id="seats"></div></div>
     <button class="btn" id="newGame">New game</button>
   </div>
@@ -64,21 +64,23 @@
   <details class="help">
     <summary>How to play</summary>
     <ul>
-      <li><b>You command a launcher</b> (the crown in your color). Each turn you get <b>Action points</b> — spend each on <b>one disc throw</b> or <b>one single step</b> with your crown. Mix them freely.</li>
+      <li><b>You command a launcher</b> (the crown in your color). Each turn you get <b>Action points</b> — spend each on <b>one disc throw</b> or <b>one single step</b> with your crown. Mix them freely, but <b>at least one must be a step</b> (see below).</li>
       <li><b>Throw with a swipe.</b> Flick across the board — the speed and direction of your flick launch a disc from your crown. <b>The arc of your swipe curves the disc:</b> flick in a straight line and it goes straight; hook your flick left and the disc <b>banana-curves</b> left. Curl it around a wall, behind cover, onto a target you can't hit straight.</li>
-      <li><b>The disc skids and fades</b> — friction slows it and the spin tightens the curl as it dies, just like a real disc. Throw too hard and it sails off the board (wasted).</li>
-      <li><b>Stone walls block the disc</b> — that's the point: curve around them, or turn <span class="k">Bounce</span> on to bank trick-shots off them. You can't move your crown onto or through a wall.</li>
+      <li><b>The rim banks your disc back.</b> Nothing flies off the map — the outer wall reflects the disc back in, sometimes right at you. Play the angles and bank trick-shots off it.</li>
+      <li><b>Walls: go around, or get range and go over.</b> A low disc is blocked and bounces off a stone wall — but once it's travelled far enough it rides up and <b>flies over</b>. <span class="k">Wall&nbsp;clear</span> sets how many hexes of run-up that takes; a wall closer than that bounces you. So <b>move to get the wall into your over-the-top range</b> — that's the payoff for maneuvering.</li>
+      <li><b>You must move one hex every turn</b> — first action or last, your call, but you can't stand still. If an enemy crown has <b>no open hex to step to, that's checkmate</b> and they're out. Box them in with walls, your crown, and the rim.</li>
+      <li><b>A disc shoves a crown</b> it lands on, one hex the way you threw it (it never kills it). <b>Herd</b> an enemy toward a corner or wall to set up checkmate.</li>
       <li><b>Read the light, not numbers.</b> A disc drops its <b>Value</b> in orbs where it lands. A hex glows brighter the fuller it is; at full brightness it <b>overloads</b>, bursting into neighbors and claiming them. Chains ripple out.</li>
-      <li><b>Only a blast can take a crown — not the disc itself.</b> Throw a disc straight at an enemy crown and it just <b>deflects off</b>. To kill a launcher you must <b>set off an explosion that washes over its hex</b>: build up a hex <i>next to</i> the crown (red ring) until it overloads and bursts into it. With <b>King HP &gt; 1</b> it takes that many blasts. Destroy it and you absorb their territory. <b>Last launcher standing wins.</b></li>
+      <li><b>Only a blast can take a crown.</b> To kill a launcher, <b>set off an explosion that washes over its hex</b>: build a hex <i>next to</i> the crown (red ring) until it overloads and bursts into it. With <b>King HP &gt; 1</b> it takes that many blasts. Destroy it and you absorb their territory. <b>Last launcher standing — or last one not checkmated — wins.</b></li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v5 — curving disc throws (swipe + spin), crowns die only to explosions (discs deflect off them), bounce option, action points, tunable board/walls/HP. Next: two-finger spin control for heavier curves.</p>
+    <p style="color:#8e9ab8;font-size:12px">v6 — bank off the rim, distance-based wall clearance (Wall clear), must-move/checkmate, disc shoves crowns. Next: a "hole in the map" you can open and shove crowns through.</p>
   </details>
-  <footer>Swipe to throw, bend it around the walls — and land the trick shot.</footer>
+  <footer>Curve it, bank it off the rim, herd them into checkmate.</footer>
 </div>
 <script>
 const COLORS=[{n:'Cyan',c:'#22d3ee'},{n:'Rose',c:'#fb7185'},{n:'Amber',c:'#f5b53d'},{n:'Violet',c:'#a78bfa'}];
 const CW=820, CH=600, cx=410, cy=300;
-const FR=0.93, VMAX=46, MS2F=16.7, SWIPEGAIN=0.62, CURVEK=0.035, SPINCLAMP=0.06, SPINDECAY=0.986, BOUNCEK=0.72, MAXBOUNCE=3, SETTLE=0.6;
+const FR=0.93, VMAX=46, MS2F=16.7, SWIPEGAIN=0.62, CURVEK=0.035, SPINCLAMP=0.06, SPINDECAY=0.986, BOUNCEK=0.72, RIMK=0.82, LIFT=22, SETTLE=0.6;
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 let N=4, HEXR=36;
 
@@ -109,7 +111,7 @@ function layout(){
 function nearestHex(x,y){let bi=-1,bd=1e9;for(let i=0;i<centers.length;i++){if(cells[i].isVoid)continue;const d=(centers[i].x-x)**2+(centers[i].y-y)**2;if(d<bd){bd=d;bi=i;}}return bi;}
 function nearestHexWithin(x,y,maxD){const i=nearestHex(x,y);if(i<0)return -1;return Math.hypot(centers[i].x-x,centers[i].y-y)<=maxD?i:-1;}
 
-let settings={players:2,board:4,actions:2,value:2,walls:4,kingHP:2,bounce:1,seats:[false,true,false,false]};
+let settings={players:2,board:4,actions:2,value:2,walls:4,kingHP:2,clear:3,seats:[false,true,false,false]};
 let S=null,kings=[],wallHexes=[],proj=[],down=null,swipe=[],pulling=false,reachSet=new Set(),busy=false,gen=0;
 const isHuman=t=>t===0||(S&&!S.ai[t]);
 
@@ -124,17 +126,25 @@ function newGame(){
     if(q===0&&r===0)continue;const midx=coords.findIndex(c=>c[0]===-q&&c[1]===-r);if(midx<0||midx===idx)continue;
     if([idx,midx].some(x=>cells[x].isVoid||kings.some(k=>k.hex===x)||adj[x].some(n=>kings.some(k=>k.hex===n))))continue;
     cells[idx].isVoid=true;cells[midx].isVoid=true;wallHexes.push(idx,midx);}
-  S={players:np,current:0,ai:settings.seats.slice(0,np),alive:Array(np).fill(true),ap:settings.actions,
-     over:false,winner:null,turns:0,cap:np*Math.max(40,cells.length*2),byTerritory:false,gen:(S?S.gen+1:1)};
+  S={players:np,current:0,ai:settings.seats.slice(0,np),alive:Array(np).fill(true),ap:settings.actions,moved:false,
+     over:false,winner:null,reason:'',turns:0,cap:np*Math.max(40,cells.length*2),byTerritory:false,gen:(S?S.gen+1:1)};
   gen++;busy=false;down=null;swipe=[];pulling=false;proj=[];banner.classList.remove('show');
   beginTurn();
 }
 function beginTurn(){
-  S.ap=settings.actions;renderScore();renderAP();
-  if(S.ai[S.current]){reachSet=new Set();status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is lining up a throw…`;scheduleAI();}
+  S.ap=settings.actions;S.moved=false;renderScore();renderAP();
+  if(kingReach(S.current).size===0){mate(S.current);return;}        // trapped — no legal move
+  if(S.ai[S.current]){reachSet=new Set();status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is on the move…`;scheduleAI();}
   else{reachSet=kingReach(S.current);statusTurn();}
 }
-function statusTurn(){status.innerHTML=`<b>${COLORS[S.current].n}</b> — <b>swipe</b> to throw a disc (curve your flick to bend it), or tap a glowing hex to step. <b>${S.ap}</b> action${S.ap>1?'s':''} left.`;}
+function statusTurn(){const mustMove=!S.moved;
+  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+(mustMove?`you <b>must step one hex this turn</b> (tap a glowing hex). `:``)+`<b>swipe</b> to throw (curve it to bend), tap to step. <b>${S.ap}</b> left.`;}
+function mate(p){
+  S.alive[p]=false;for(const c of cells)if(c.owner===p){c.owner=null;c.count=0;}
+  const al=[];for(let q=0;q<S.players;q++)if(S.alive[q])al.push(q);
+  if(al.length<=1){S.over=true;S.winner=al[0]!=null?al[0]:p;S.reason='checkmate';renderScore();renderAP();showBanner();return;}
+  advance();beginTurn();
+}
 function kingReach(me){const start=kings[me].hex,out=new Set();
   for(const k of adj[start]){if(cells[k].isVoid)continue;const o=cells[k].owner;if(o!=null&&o!==me&&cells[k].count>0)continue;
     if([...Array(S.players).keys()].some(p=>p!==me&&S.alive[p]&&kings[p].hex===k))continue;out.add(k);}
@@ -156,6 +166,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function draw(){
   ctx.clearRect(0,0,CW,CH);
   const g=ctx.createRadialGradient(cx,cy,40,cx,cy,Math.max(CW,CH)*0.62);g.addColorStop(0,'#0e1730');g.addColorStop(1,'#080d1a');ctx.fillStyle=g;ctx.fillRect(0,0,CW,CH);
+  ctx.strokeStyle='rgba(150,185,255,.16)';ctx.lineWidth=9;ctx.beginPath();ctx.arc(boardCx,boardCy,boardRad+3,0,7);ctx.stroke();   // reflective rim — discs bank off it
+  ctx.strokeStyle='rgba(170,205,255,.4)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(boardCx,boardCy,boardRad,0,7);ctx.stroke();
   for(let i=0;i<cells.length;i++){const c=cells[i],ce=centers[i];
     if(c.isVoid){hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#475066';ctx.fill();ctx.strokeStyle='#2a3142';ctx.lineWidth=2;ctx.stroke();
       ctx.fillStyle='rgba(255,255,255,.10)';hexPath(ce.x,ce.y-3,HEXR-8);ctx.fill();ctx.fillStyle='rgba(0,0,0,.22)';hexPath(ce.x,ce.y+4,HEXR-9);ctx.fill();continue;}
@@ -182,10 +194,11 @@ function draw(){
     ctx.strokeStyle='rgba(160,235,255,.55)';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(ce.x+Math.cos(dir)*46,ce.y+Math.sin(dir)*46);ctx.stroke();ctx.setLineDash([]);
     ctx.strokeStyle='rgba(190,240,255,.4)';ctx.lineWidth=2;ctx.beginPath();for(let i=1;i<swipe.length;i++){i===1?ctx.moveTo(swipe[i-1].x,swipe[i-1].y):0;ctx.lineTo(swipe[i].x,swipe[i].y);}ctx.stroke();}
   // discs: spinning body + curved trail
-  for(const f of proj){const col=COLORS[f.team].c;
+  for(const f of proj){const col=COLORS[f.team].c,sp=Math.hypot(f.vx,f.vy),lift=(f.alt||0)*clamp((sp-SETTLE)/8,0,1)*LIFT;
     ctx.strokeStyle=hexA(col,.5);ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<f.trail.length;i++){const tt=f.trail[i];i?ctx.lineTo(tt.x,tt.y):ctx.moveTo(tt.x,tt.y);}ctx.stroke();
-    const ang=Math.atan2(f.vy,f.vx);f.roll=(f.roll||0)+0.5;
-    ctx.save();ctx.translate(f.x,f.y);ctx.rotate(ang);
+    ctx.fillStyle='rgba(0,0,0,.30)';ctx.beginPath();ctx.ellipse(f.x,f.y,Math.max(2,7-lift*0.06),Math.max(1.5,4.2-lift*0.04),0,0,7);ctx.fill();   // ground shadow — rises as it clears a wall
+    const ox=f.x,oy=f.y-lift,ang=Math.atan2(f.vy,f.vx);f.roll=(f.roll||0)+0.5;
+    ctx.save();ctx.translate(ox,oy);ctx.rotate(ang);
     const rg=ctx.createRadialGradient(0,0,1,0,0,10);rg.addColorStop(0,'#fff');rg.addColorStop(.5,col);rg.addColorStop(1,hexA(col,0));ctx.fillStyle=rg;ctx.beginPath();ctx.ellipse(0,0,10,6,0,0,7);ctx.fill();
     ctx.strokeStyle=hexA(col,.95);ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(0,0,10,6,0,0,7);ctx.stroke();
     ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-7*Math.cos(f.roll),-4*Math.sin(f.roll));ctx.lineTo(7*Math.cos(f.roll),4*Math.sin(f.roll));ctx.stroke();ctx.restore();}
@@ -198,17 +211,19 @@ function loop(){
     if(proj.length){for(const p of proj){
         const cs=Math.cos(p.spin),sn=Math.sin(p.spin),nvx=p.vx*cs-p.vy*sn,nvy=p.vx*sn+p.vy*cs;p.vx=nvx;p.vy=nvy;   // curve
         p.vx*=FR;p.vy*=FR;p.spin*=SPINDECAY;p.x+=p.vx;p.y+=p.vy;
+        const stp=Math.hypot(p.vx,p.vy);p.dist+=stp;p.alt=clamp(p.dist/(settings.clear*Math.sqrt(3)*HEXR),0,1);
         p.trail.push({x:p.x,y:p.y});if(p.trail.length>16)p.trail.shift();
-        // wall interaction
-        for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.84){
-          if(settings.bounce&&p.bounces<MAXBOUNCE){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*BOUNCEK;p.vy=(p.vy-2*dot*ny)*BOUNCEK;p.x=wc.x+nx*HEXR*0.9;p.y=wc.y+ny*HEXR*0.9;p.bounces++;}
-          else{p.done=true;p.wasted=true;}break;}}
-        const sp=Math.hypot(p.vx,p.vy),onB=Math.hypot(p.x-boardCx,p.y-boardCy)<boardRad+HEXR;
-        if(sp<SETTLE)p.done=true;if(!onB){p.done=true;p.wasted=true;}}
+        // interior walls block only while the disc is still low (alt<1); once it climbs past Wall-clear hexes it flies over
+        if(p.alt<1)for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.84){
+          let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*BOUNCEK;p.vy=(p.vy-2*dot*ny)*BOUNCEK;p.x=wc.x+nx*HEXR*0.92;p.y=wc.y+ny*HEXR*0.92;p.bounces++;break;}}
+        // outer rim: bank back in — the disc never leaves the map
+        const dc=Math.hypot(p.x-boardCx,p.y-boardCy);if(dc>boardRad){const nx=(p.x-boardCx)/dc,ny=(p.y-boardCy)/dc,dot=p.vx*nx+p.vy*ny;if(dot>0){p.vx=(p.vx-2*dot*nx)*RIMK;p.vy=(p.vy-2*dot*ny)*RIMK;}p.x=boardCx+nx*(boardRad-1);p.y=boardCy+ny*(boardRad-1);p.bounces++;}
+        if(Math.hypot(p.vx,p.vy)<SETTLE||p.bounces>50)p.done=true;}
       const settled=proj.filter(p=>p.done);
-      for(const p of settled){if(p.wasted)continue;const hi=nearestHexWithin(p.x,p.y,HEXR*0.95);if(hi<0||cells[hi].isVoid)continue;
-        if(kings.some((k,kp)=>S.alive[kp]&&k.hex===hi)){cells[hi]._boom=true;setTimeout(()=>{if(cells[hi])cells[hi]._boom=false;},170);continue;}   // bullets deflect off a crown — only a blast takes a king
-        landEnergy(cells,hi,p.team,p.e);cells[hi]._boom=true;setTimeout(()=>{if(cells[hi])cells[hi]._boom=false;},170);}
+      for(const p of settled){const hi=nearestHexWithin(p.x,p.y,HEXR*0.95);if(hi<0||cells[hi].isVoid)continue;
+        const kp=kings.findIndex((k,j)=>S.alive[j]&&k.hex===hi);
+        if(kp>=0){if(kp!==p.team){if(shoveKing(kp,hi,p))landEnergy(cells,hi,p.team,p.e);}flash(hi);continue;}   // a disc shoves a crown, never kills it — only a blast does
+        landEnergy(cells,hi,p.team,p.e);flash(hi);}
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
     }
@@ -225,12 +240,25 @@ cv.addEventListener('pointerup',e=>{if(!down||busy){down=null;return;}const up=x
   const hex=nearestHexWithin(up.x,up.y,HEXR);                  // tap → one step (1 action)
   if(hex>=0&&reachSet.has(hex)){doMove(hex);}
   down=null;});
-document.getElementById('pass').addEventListener('click',()=>{if(S&&!S.over&&!busy&&isHuman(S.current)){endTurn();}});
+document.getElementById('pass').addEventListener('click',()=>{if(!S||S.over||busy||!isHuman(S.current))return;
+  if(!S.moved){status.innerHTML=`<b>You must step one hex before ending your turn.</b> Tap a glowing hex.`;return;}
+  endTurn();});
 
 function launchDisc(me,vx,vy,spin){busy=true;reachSet=new Set();const k=centers[kings[me].hex];
-  proj=[{x:k.x,y:k.y,vx,vy,spin:clamp(spin,-SPINCLAMP,SPINCLAMP),team:me,e:Math.max(1,settings.value|0),bounces:0,trail:[],roll:0,done:false}];}
+  proj=[{x:k.x,y:k.y,vx,vy,spin:clamp(spin,-SPINCLAMP,SPINCLAMP),team:me,e:Math.max(1,settings.value|0),bounces:0,dist:0,alt:0,trail:[],roll:0,done:false}];}
+function flash(i){if(cells[i]){cells[i]._boom=true;setTimeout(()=>{if(cells[i])cells[i]._boom=false;},170);}}
+function shoveKing(victim,fromHex,p){       // push a crown one hex the way the disc was travelling
+  let dx=p.vx,dy=p.vy;if(Math.hypot(dx,dy)<0.25&&p.trail.length>3){const a=p.trail[p.trail.length-1],b=p.trail[p.trail.length-4];dx=a.x-b.x;dy=a.y-b.y;}
+  const dir=Math.atan2(dy,dx);let dest=-1,bestDot=-2;
+  for(const n of adj[fromHex]){if(cells[n].isVoid)continue;if(kings.some((k,j)=>S.alive[j]&&k.hex===n))continue;
+    const a=Math.atan2(centers[n].y-centers[fromHex].y,centers[n].x-centers[fromHex].x),dot=Math.cos(a-dir);if(dot>bestDot){bestDot=dot;dest=n;}}
+  if(dest<0||bestDot<0.25)return false;     // braced against a wall, the rim, or another crown — no give
+  kings[victim].hex=dest;cells[dest].owner=victim;if(cells[dest].count<1)cells[dest].count=1;flash(dest);return true;
+}
 function throwDisc(){
-  const me=S.current;if(swipe.length<2){busy=false;return;}
+  const me=S.current;
+  if(!S.moved&&S.ap<=1){status.innerHTML=`<b>Move first.</b> Your last action this turn must be a step — tap a glowing hex.`;reachSet=kingReach(me);swipe=[];return;}
+  if(swipe.length<2){busy=false;return;}
   const last=swipe[swipe.length-1];let ref=swipe[0];
   for(let i=swipe.length-1;i>=0;i--){if(last.t-swipe[i].t>=70){ref=swipe[i];break;}}
   const dx=last.x-ref.x,dy=last.y-ref.y,dt=Math.max(16,last.t-ref.t),len=Math.hypot(dx,dy);
@@ -240,7 +268,7 @@ function throwDisc(){
     if(Math.hypot(ax,ay)<2||Math.hypot(bx,by)<2)continue;turn+=Math.atan2(ax*by-ay*bx,ax*bx+ay*by);}
   launchDisc(me,Math.cos(dir)*v0,Math.sin(dir)*v0,turn*CURVEK);
 }
-function doMove(hex){const me=S.current;kings[me].hex=hex;cells[hex].owner=me;if(cells[hex].count<1)cells[hex].count=1;afterAction();}
+function doMove(hex){const me=S.current;kings[me].hex=hex;cells[hex].owner=me;if(cells[hex].count<1)cells[hex].count=1;S.moved=true;afterAction();}
 async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;afterAction();}
 async function animateChain(myGen){let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
   ex.forEach(i=>cells[i]._boom=true);await delay(140);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);await delay(110);}}
@@ -257,6 +285,7 @@ function afterAction(){
   busy=false;
   if(checkCaptures())return;
   S.ap--;renderScore();renderAP();
+  if(!S.moved&&kingReach(S.current).size===0){mate(S.current);return;}   // trapped before the mandatory step → checkmate
   if(S.ap<=0){endTurn();return;}
   if(S.ai[S.current]){scheduleAI();}
   else{reachSet=kingReach(S.current);statusTurn();}
@@ -270,7 +299,11 @@ function advance(){let g=0;do{S.current=(S.current+1)%S.players;g++;if(S.alive[S
 function scheduleAI(){const myGen=gen;setTimeout(()=>{if(myGen!==gen||S.over||busy)return;aiAct();},420);}
 function aiAct(){const me=S.current,V=Math.max(1,settings.value|0),mc=centers[kings[me].hex];
   let kp=-1,bd=1e9;for(let p=0;p<S.players;p++){if(p===me||!S.alive[p])continue;const d=Math.hypot(centers[kings[p].hex].x-mc.x,centers[kings[p].hex].y-mc.y);if(d<bd){bd=d;kp=p;}}
-  if(kp>=0&&bd>boardRad*1.05&&S.ap>1&&Math.random()<0.5){const rs=kingReach(me);let best=null,bb=bd;for(const h of rs){const d=Math.hypot(centers[h].x-centers[kings[kp].hex].x,centers[h].y-centers[kings[kp].hex].y);if(d<bb){bb=d;best=h;}}if(best!=null){doMove(best);return;}}
+  // take the mandatory step first — close on the nearest enemy crown (or sidestep if already in range)
+  if(!S.moved){const rs=kingReach(me);if(rs.size===0){mate(me);return;}const goal=kp>=0?centers[kings[kp].hex]:{x:boardCx,y:boardCy};let best=null,bb=1e9;
+    for(const h of rs){const d=Math.hypot(centers[h].x-goal.x,centers[h].y-goal.y);if(d<bb){bb=d;best=h;}}
+    if(kp>=0&&bd<boardRad*0.6&&Math.random()<0.5){const arr=[...rs];best=arr[(Math.random()*arr.length)|0];}
+    doMove(best);return;}
   // engineer a blast: build a hex NEXT TO the enemy crown until it bursts into it
   let tgt=-1,bestS=-1e9;
   if(kp>=0){const h=kings[kp].hex;for(const n of adj[h]){if(cells[n].isVoid)continue;if(kings.some((k,p2)=>S.alive[p2]&&k.hex===n))continue;
@@ -282,7 +315,8 @@ function aiAct(){const me=S.current,V=Math.max(1,settings.value|0),mc=centers[ki
   const v0=clamp(d*(1-FR)*(0.92+Math.random()*0.18),5,VMAX),spin=(Math.random()-.5)*0.03;
   launchDisc(me,Math.cos(aim)*v0,Math.sin(aim)*v0,spin);
 }
-function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;bannerSub.textContent=S.byTerritory?'Most territory at the round limit.':'Last launcher standing.';banner.classList.add('show');}
+function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;
+  bannerSub.textContent=S.reason==='checkmate'?'Checkmate — the trapped crown had no move.':(S.byTerritory?'Most territory at the round limit.':'Last launcher standing.');banner.classList.add('show');}
 
 const scoreboard=document.getElementById('scoreboard'),status=document.getElementById('status'),banner=document.getElementById('banner');
 const bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub');
