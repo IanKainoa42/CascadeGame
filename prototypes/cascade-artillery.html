@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-<title>CASCADE · Disc</title>
+<title>CASCADE · Bounce</title>
 <style>
   :root{--bg:#080c18;--panel:#0e1426;--panel2:#131b30;--ink:#e8edf9;--muted:#8e9ab8;--line:rgba(255,255,255,.08)}
   *{box-sizing:border-box}html,body{margin:0;min-height:100%}
@@ -20,6 +20,7 @@
   .seg button+button{border-left:1px solid var(--line)}.seg button.active{background:linear-gradient(180deg,#243152,#1a2440);color:#fff;font-weight:600}
   .btn{appearance:none;border:0;border-radius:9px;cursor:pointer;color:#06121f;font:inherit;font-weight:700;font-size:13px;padding:8px 14px;background:linear-gradient(180deg,#5ee0f0,#22d3ee)}
   .btn.ghost{background:var(--panel2);color:#cfe0ff;border:1px solid var(--line)}
+  .btn.fire{background:linear-gradient(180deg,#ffd27a,#fb7185);color:#1a0a12}
   .players{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
   .pchip{display:flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13px;border:1px solid transparent}
   .pchip .pdot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 8px currentColor}.pchip.cur{font-weight:700}.pchip.dead{opacity:.3;text-decoration:line-through}.pchip .you{font-size:10px;opacity:.7}
@@ -27,7 +28,7 @@
   canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
   .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;background:rgba(6,10,20,.78);backdrop-filter:blur(2px);z-index:20}
   .banner.show{display:flex}.banner h2{margin:0;font-size:28px}.banner p{margin:0;color:var(--muted)}
-  .barrow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:10px 2px 0}
+  .barrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 2px 0}
   .apwrap{display:flex;align-items:center;gap:7px}.apwrap .aplab{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
   .ap{display:inline-flex;gap:5px}.ap i{width:12px;height:12px;border-radius:50%;background:#2a3450;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}.ap i.on{background:radial-gradient(circle at 35% 30%,#bff0ff,#22d3ee);box-shadow:0 0 8px -1px #22d3ee}
   .status{min-height:1.4em;margin:9px 2px 0;color:#cfd8ef;font-size:13.5px}.status b{color:#fff}
@@ -40,7 +41,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>CASCADE · DISC</h1><span class="tag">curve it · bank off the rim · you must move every turn</span></header>
+  <header class="top"><h1>CASCADE · BOUNCE</h1><span class="tag">3 taps: angle · power · release the spin — then it bounces like a marble</span></header>
   <div class="controls">
     <div class="group"><label>Players</label><div class="seg" data-group="players"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Board</label><div class="seg" data-group="board"><button data-v="3">S</button><button data-v="4">M</button><button data-v="5">L</button></div></div>
@@ -48,7 +49,7 @@
     <div class="group"><label>Value</label><div class="seg" data-group="value"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Walls</label><div class="seg" data-group="walls"><button data-v="0">0</button><button data-v="2">2</button><button data-v="4">4</button><button data-v="6">6</button></div></div>
     <div class="group"><label>King HP</label><div class="seg" data-group="kingHP"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
-    <div class="group"><label>Wall clear</label><div class="seg" data-group="clear"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+    <div class="group"><label>Wall ht</label><div class="seg" data-group="wallht"><button data-v="1">Low</button><button data-v="2">Med</button><button data-v="3">High</button></div></div>
     <div class="group"><label>Seats</label><div id="seats"></div></div>
     <button class="btn" id="newGame">New game</button>
   </div>
@@ -58,29 +59,29 @@
   </div>
   <div class="barrow">
     <div class="apwrap"><span class="aplab">Actions</span><span class="ap" id="apdots"></span></div>
+    <button class="btn fire" id="aim">Aim &amp; fire</button>
     <button class="btn ghost" id="pass">End turn</button>
   </div>
   <div class="status" id="status"></div>
   <details class="help">
     <summary>How to play</summary>
     <ul>
-      <li><b>You command a launcher</b> (the crown in your color). Each turn you get <b>Action points</b> — spend each on <b>one disc throw</b> or <b>one single step</b> with your crown. Mix them freely, but <b>at least one must be a step</b> (see below).</li>
-      <li><b>Throw with a swipe.</b> Flick across the board — the speed and direction of your flick launch a disc from your crown. <b>The arc of your swipe curves the disc:</b> flick in a straight line and it goes straight; hook your flick left and the disc <b>banana-curves</b> left. Curl it around a wall, behind cover, onto a target you can't hit straight.</li>
-      <li><b>The rim banks your disc back.</b> Nothing flies off the map — the outer wall reflects the disc back in, sometimes right at you. Play the angles and bank trick-shots off it.</li>
-      <li><b>Walls: go around, or get range and go over.</b> A low disc is blocked and bounces off a stone wall — but once it's travelled far enough it rides up and <b>flies over</b>. <span class="k">Wall&nbsp;clear</span> sets how many hexes of run-up that takes; a wall closer than that bounces you. So <b>move to get the wall into your over-the-top range</b> — that's the payoff for maneuvering.</li>
-      <li><b>You must move one hex every turn</b> — first action or last, your call, but you can't stand still. If an enemy crown has <b>no open hex to step to, that's checkmate</b> and they're out. Box them in with walls, your crown, and the rim.</li>
-      <li><b>A disc shoves a crown</b> it lands on, one hex the way you threw it (it never kills it). <b>Herd</b> an enemy toward a corner or wall to set up checkmate.</li>
-      <li><b>Read the light, not numbers.</b> A disc drops its <b>Value</b> in orbs where it lands. A hex glows brighter the fuller it is; at full brightness it <b>overloads</b>, bursting into neighbors and claiming them. Chains ripple out.</li>
-      <li><b>Only a blast can take a crown.</b> To kill a launcher, <b>set off an explosion that washes over its hex</b>: build a hex <i>next to</i> the crown (red ring) until it overloads and bursts into it. With <b>King HP &gt; 1</b> it takes that many blasts. Destroy it and you absorb their territory. <b>Last launcher standing — or last one not checkmated — wins.</b></li>
+      <li><b>You command a launcher</b> (the crown in your color). Each turn you get <b>Action points</b> — spend each on <b>one shot</b> or <b>one single step</b>. Mix them, but <b>at least one must be a step</b>.</li>
+      <li><b>Firing is three taps.</b> Press <span class="k">Aim &amp; fire</span>, then tap the board three times: <b>1) lock the angle</b> (the gauge sweeps low→high — steeper arcs higher), <b>2) lock the power</b> (the bar sweeps), <b>3) release</b> while the <b>direction spinner</b> whirls around your crown. It fires whichever way it's pointing the instant you tap — so timing is everything.</li>
+      <li><b>It bounces like a marble.</b> The shot arcs up and bounces along, banking off walls and the outer rim — nothing leaves the map. Where it finally settles is where it lands. It's a bit like mini-golf: read the caroms.</li>
+      <li><b>Height clears walls.</b> A high, steep arc sails <b>over</b> a stone wall; a low, flat shot <b>bounces off</b> it. <span class="k">Wall ht</span> sets how tall the walls are. So pick your angle for the obstacle.</li>
+      <li><b>You must move one hex every turn.</b> Trap an enemy crown with <b>no open hex to step to and that's checkmate</b> — they're out. A shot that lands on a crown <b>shoves it</b> one hex (never kills it). Herd them into a trap.</li>
+      <li><b>Only a blast takes a crown.</b> Build a hex <i>next to</i> a crown until it overloads and <b>bursts into it</b>. <b>King HP</b> = blasts to kill. <b>Detonate a blast on your OWN crown and you heal +1 life</b> — so cascading into yourself is a repair move. Last launcher (or last not checkmated) wins.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v6 — bank off the rim, distance-based wall clearance (Wall clear), must-move/checkmate, disc shoves crowns. Next: a "hole in the map" you can open and shove crowns through.</p>
+    <p style="color:#8e9ab8;font-size:12px">v7 — 3-tap timing fire (angle/power/spin), bouncing-marble physics, height-clears-walls, self-blast heals. Open question: should a shot also blow up where it lands, or only build orbs? Tell me.</p>
   </details>
-  <footer>Curve it, bank it off the rim, herd them into checkmate.</footer>
+  <footer>Angle, power, release — then watch it carom home.</footer>
 </div>
 <script>
 const COLORS=[{n:'Cyan',c:'#22d3ee'},{n:'Rose',c:'#fb7185'},{n:'Amber',c:'#f5b53d'},{n:'Violet',c:'#a78bfa'}];
 const CW=820, CH=600, cx=410, cy=300;
-const FR=0.93, VMAX=46, MS2F=16.7, SWIPEGAIN=0.62, CURVEK=0.035, SPINCLAMP=0.06, SPINDECAY=0.986, BOUNCEK=0.72, RIMK=0.82, LIFT=22, SETTLE=0.6;
+const GRAVz=0.9, ZREST=0.6, BDAMP=0.84, AIRFR=0.99, SETTLE=0.55, ZS=1.0, RIMK=0.84;
+const EMIN=22, EMAX=72, ANGP=1100, POWP=850, SPINSPD=0.0042, HPCAP=6;   // meter periods (ms) / spinner speed (rad/ms)
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 let N=4, HEXR=36;
 
@@ -110,10 +111,16 @@ function layout(){
 }
 function nearestHex(x,y){let bi=-1,bd=1e9;for(let i=0;i<centers.length;i++){if(cells[i].isVoid)continue;const d=(centers[i].x-x)**2+(centers[i].y-y)**2;if(d<bd){bd=d;bi=i;}}return bi;}
 function nearestHexWithin(x,y,maxD){const i=nearestHex(x,y);if(i<0)return -1;return Math.hypot(centers[i].x-x,centers[i].y-y)<=maxD?i:-1;}
+function wallH(){return [0,12,20,28][settings.wallht]||20;}
 
-let settings={players:2,board:4,actions:2,value:2,walls:4,kingHP:2,clear:3,seats:[false,true,false,false]};
-let S=null,kings=[],wallHexes=[],proj=[],down=null,swipe=[],pulling=false,reachSet=new Set(),busy=false,gen=0;
+let settings={players:2,board:4,actions:2,value:2,walls:4,kingHP:2,wallht:2,seats:[false,true,false,false]};
+let S=null,kings=[],wallHexes=[],proj=[],down=null,downmoved=false,reachSet=new Set(),busy=false,gen=0;
 const isHuman=t=>t===0||(S&&!S.ai[t]);
+const now=()=>performance.now();
+function tri(t,period){const x=((t/period)%1+1)%1;return x<0.5?x*2:2-x*2;}
+function curAngle(){return (EMIN+tri(now(),ANGP)*(EMAX-EMIN))*Math.PI/180;}
+function curPower(){return tri(now(),POWP);}
+function curSpin(){return (now()*SPINSPD)%(2*Math.PI);}
 
 function newGame(){
   N=settings.board;const coords=layout();const np=settings.players;
@@ -126,25 +133,21 @@ function newGame(){
     if(q===0&&r===0)continue;const midx=coords.findIndex(c=>c[0]===-q&&c[1]===-r);if(midx<0||midx===idx)continue;
     if([idx,midx].some(x=>cells[x].isVoid||kings.some(k=>k.hex===x)||adj[x].some(n=>kings.some(k=>k.hex===n))))continue;
     cells[idx].isVoid=true;cells[midx].isVoid=true;wallHexes.push(idx,midx);}
-  S={players:np,current:0,ai:settings.seats.slice(0,np),alive:Array(np).fill(true),ap:settings.actions,moved:false,
+  S={players:np,current:0,ai:settings.seats.slice(0,np),alive:Array(np).fill(true),ap:settings.actions,moved:false,fire:null,
      over:false,winner:null,reason:'',turns:0,cap:np*Math.max(40,cells.length*2),byTerritory:false,gen:(S?S.gen+1:1)};
-  gen++;busy=false;down=null;swipe=[];pulling=false;proj=[];banner.classList.remove('show');
+  gen++;busy=false;down=null;proj=[];banner.classList.remove('show');
   beginTurn();
 }
 function beginTurn(){
-  S.ap=settings.actions;S.moved=false;renderScore();renderAP();
-  if(kingReach(S.current).size===0){mate(S.current);return;}        // trapped — no legal move
+  S.ap=settings.actions;S.moved=false;S.fire=null;renderScore();renderAP();
+  if(kingReach(S.current).size===0){mate(S.current);return;}
   if(S.ai[S.current]){reachSet=new Set();status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is on the move…`;scheduleAI();}
   else{reachSet=kingReach(S.current);statusTurn();}
 }
-function statusTurn(){const mustMove=!S.moved;
-  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+(mustMove?`you <b>must step one hex this turn</b> (tap a glowing hex). `:``)+`<b>swipe</b> to throw (curve it to bend), tap to step. <b>${S.ap}</b> left.`;}
-function mate(p){
-  S.alive[p]=false;for(const c of cells)if(c.owner===p){c.owner=null;c.count=0;}
-  const al=[];for(let q=0;q<S.players;q++)if(S.alive[q])al.push(q);
-  if(al.length<=1){S.over=true;S.winner=al[0]!=null?al[0]:p;S.reason='checkmate';renderScore();renderAP();showBanner();return;}
-  advance();beginTurn();
-}
+function statusTurn(){
+  if(S.fire){const st=S.fire.stage;status.innerHTML=st==='angle'?`<b>Tap to lock the ANGLE.</b> Steeper = higher arc (clears walls).`:st==='power'?`<b>Tap to lock the POWER.</b>`:`<b>Tap to RELEASE</b> — it's spinning, fire when it points where you want!`;return;}
+  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+(!S.moved?`you <b>must step one hex</b> (tap a glowing hex). `:``)+`<b>Aim &amp; fire</b> to shoot. <b>${S.ap}</b> left.`;}
+function canThrow(){return S.moved||S.ap>1;}
 function kingReach(me){const start=kings[me].hex,out=new Set();
   for(const k of adj[start]){if(cells[k].isVoid)continue;const o=cells[k].owner;if(o!=null&&o!==me&&cells[k].count>0)continue;
     if([...Array(S.players).keys()].some(p=>p!==me&&S.alive[p]&&kings[p].hex===k))continue;out.add(k);}
@@ -153,7 +156,7 @@ function kingReach(me){const start=kings[me].hex,out=new Set();
 function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){const col=COLORS[p].c,chip=document.createElement('div');
   chip.className='pchip'+(p===S.current&&!S.over?' cur':'')+(!S.alive[p]?' dead':'');chip.style.color=col;chip.style.borderColor=col+'66';chip.style.background=col+'18';
   chip.style.boxShadow=(p===S.current&&!S.over)?`0 0 0 1.5px ${col},0 0 16px -4px ${col}`:'none';
-  const hp=S.alive[p]&&settings.kingHP>1?` <span style="opacity:.7">♥${kings[p]?kings[p].hp:''}</span>`:'';
+  const hp=S.alive[p]?` <span style="opacity:.75">♥${kings[p]?kings[p].hp:''}</span>`:'';
   chip.innerHTML=`<span class="pdot" style="background:${col}"></span><span>${COLORS[p].n}</span>${hp}<span class="you">${S.ai[p]?'AI':'You'}</span>`;scoreboard.appendChild(chip);}}
 function renderAP(){const host=document.getElementById('apdots');if(!host||!S){return;}host.innerHTML='';const max=settings.actions,left=S.over?0:S.ap;
   for(let i=0;i<max;i++){const d=document.createElement('i');if(i<left)d.className='on';host.appendChild(d);}}
@@ -166,42 +169,45 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function draw(){
   ctx.clearRect(0,0,CW,CH);
   const g=ctx.createRadialGradient(cx,cy,40,cx,cy,Math.max(CW,CH)*0.62);g.addColorStop(0,'#0e1730');g.addColorStop(1,'#080d1a');ctx.fillStyle=g;ctx.fillRect(0,0,CW,CH);
-  ctx.strokeStyle='rgba(150,185,255,.16)';ctx.lineWidth=9;ctx.beginPath();ctx.arc(boardCx,boardCy,boardRad+3,0,7);ctx.stroke();   // reflective rim — discs bank off it
+  ctx.strokeStyle='rgba(150,185,255,.16)';ctx.lineWidth=9;ctx.beginPath();ctx.arc(boardCx,boardCy,boardRad+3,0,7);ctx.stroke();
   ctx.strokeStyle='rgba(170,205,255,.4)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(boardCx,boardCy,boardRad,0,7);ctx.stroke();
   for(let i=0;i<cells.length;i++){const c=cells[i],ce=centers[i];
     if(c.isVoid){hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#475066';ctx.fill();ctx.strokeStyle='#2a3142';ctx.lineWidth=2;ctx.stroke();
       ctx.fillStyle='rgba(255,255,255,.10)';hexPath(ce.x,ce.y-3,HEXR-8);ctx.fill();ctx.fillStyle='rgba(0,0,0,.22)';hexPath(ce.x,ce.y+4,HEXR-9);ctx.fill();continue;}
     hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#141d36';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.stroke();
-    if(reachSet.has(i)&&!busy&&!pulling){hexPath(ce.x,ce.y,HEXR-7);ctx.fillStyle='rgba(120,215,255,.12)';ctx.fill();ctx.strokeStyle='rgba(120,215,255,.4)';ctx.lineWidth=1.5;ctx.stroke();}
+    if(reachSet.has(i)&&!busy&&!S.fire){hexPath(ce.x,ce.y,HEXR-7);ctx.fillStyle='rgba(120,215,255,.12)';ctx.fill();ctx.strokeStyle='rgba(120,215,255,.4)';ctx.lineWidth=1.5;ctx.stroke();}
     if(c.owner!=null&&c.count>0){const cm=critMass(cells,adj,i),frac=Math.min(1,c.count/cm),col=COLORS[c.owner].c,step=Math.min(5,Math.max(1,Math.round(frac*5)));
       hexPath(ce.x,ce.y,HEXR-4);ctx.fillStyle=hexA(col,0.10+0.16*step);ctx.fill();
       const rr=4+step*2.4,rg=ctx.createRadialGradient(ce.x,ce.y,1,ce.x,ce.y,rr+6);rg.addColorStop(0,'#fff');rg.addColorStop(.3,col);rg.addColorStop(1,hexA(col,0));
       ctx.fillStyle=rg;ctx.beginPath();ctx.arc(ce.x,ce.y,rr+6,0,7);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.arc(ce.x,ce.y,rr*0.5,0,7);ctx.fill();
       if(c.count===cm-1){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/180);hexPath(ce.x,ce.y,HEXR-4);ctx.stroke();ctx.globalAlpha=1;}}
-    if(c._boom){ctx.strokeStyle='#fff';ctx.lineWidth=3;hexPath(ce.x,ce.y,HEXR-2);ctx.stroke();}
+    if(c._boom){ctx.strokeStyle=c._heal?'#7CFFb0':'#fff';ctx.lineWidth=3;hexPath(ce.x,ce.y,HEXR-2);ctx.stroke();}
   }
-  // launchers (kings)
   for(let p=0;p<S.players;p++){if(!S.alive[p])continue;const ce=centers[kings[p].hex],col=COLORS[p].c,active=p===S.current&&!S.over;
     ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(ce.x+1,ce.y+4,13,7,0,0,7);ctx.fill();
     if(active){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/300);ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*0.62,0,7);ctx.stroke();ctx.globalAlpha=1;}
     else if(!S.over&&isHuman(S.current)&&p!==S.current){ctx.strokeStyle='rgba(255,120,120,.55)';ctx.lineWidth=1.4;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*0.55,0,7);ctx.stroke();ctx.setLineDash([]);
       ctx.beginPath();ctx.moveTo(ce.x-HEXR*0.7,ce.y);ctx.lineTo(ce.x-HEXR*0.42,ce.y);ctx.moveTo(ce.x+HEXR*0.42,ce.y);ctx.lineTo(ce.x+HEXR*0.7,ce.y);ctx.stroke();}
     drawCrown(ce.x,ce.y,col);
-    if(settings.kingHP>1&&S.alive[p]){for(let h=0;h<settings.kingHP;h++){ctx.beginPath();ctx.arc(ce.x-(settings.kingHP-1)*3+h*6,ce.y+HEXR*0.5,2.1,0,7);ctx.fillStyle=h<kings[p].hp?col:'rgba(255,255,255,.18)';ctx.fill();}}
+    for(let h=0;h<kings[p].hp;h++){ctx.beginPath();ctx.arc(ce.x-(kings[p].hp-1)*3+h*6,ce.y+HEXR*0.52,2.1,0,7);ctx.fillStyle=col;ctx.fill();}
   }
-  // swipe direction guide from the active crown
-  if(pulling&&swipe.length>2&&!busy&&isHuman(S.current)){const ce=centers[kings[S.current].hex],a=swipe[swipe.length-1],b=swipe[Math.max(0,swipe.length-6)];const dir=Math.atan2(a.y-b.y,a.x-b.x);
-    ctx.strokeStyle='rgba(160,235,255,.55)';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(ce.x+Math.cos(dir)*46,ce.y+Math.sin(dir)*46);ctx.stroke();ctx.setLineDash([]);
-    ctx.strokeStyle='rgba(190,240,255,.4)';ctx.lineWidth=2;ctx.beginPath();for(let i=1;i<swipe.length;i++){i===1?ctx.moveTo(swipe[i-1].x,swipe[i-1].y):0;ctx.lineTo(swipe[i].x,swipe[i].y);}ctx.stroke();}
-  // discs: spinning body + curved trail
-  for(const f of proj){const col=COLORS[f.team].c,sp=Math.hypot(f.vx,f.vy),lift=(f.alt||0)*clamp((sp-SETTLE)/8,0,1)*LIFT;
-    ctx.strokeStyle=hexA(col,.5);ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<f.trail.length;i++){const tt=f.trail[i];i?ctx.lineTo(tt.x,tt.y):ctx.moveTo(tt.x,tt.y);}ctx.stroke();
-    ctx.fillStyle='rgba(0,0,0,.30)';ctx.beginPath();ctx.ellipse(f.x,f.y,Math.max(2,7-lift*0.06),Math.max(1.5,4.2-lift*0.04),0,0,7);ctx.fill();   // ground shadow — rises as it clears a wall
-    const ox=f.x,oy=f.y-lift,ang=Math.atan2(f.vy,f.vx);f.roll=(f.roll||0)+0.5;
-    ctx.save();ctx.translate(ox,oy);ctx.rotate(ang);
-    const rg=ctx.createRadialGradient(0,0,1,0,0,10);rg.addColorStop(0,'#fff');rg.addColorStop(.5,col);rg.addColorStop(1,hexA(col,0));ctx.fillStyle=rg;ctx.beginPath();ctx.ellipse(0,0,10,6,0,0,7);ctx.fill();
-    ctx.strokeStyle=hexA(col,.95);ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(0,0,10,6,0,0,7);ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-7*Math.cos(f.roll),-4*Math.sin(f.roll));ctx.lineTo(7*Math.cos(f.roll),4*Math.sin(f.roll));ctx.stroke();ctx.restore();}
+  if(S.fire&&isHuman(S.current)&&!S.over)drawAimUI();
+  for(const f of proj){const col=COLORS[f.team].c,zr=clamp(f.z*ZS,0,200);
+    ctx.strokeStyle=hexA(col,.45);ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<f.trail.length;i++){const tt=f.trail[i];i?ctx.lineTo(tt.x,tt.y-tt.z*ZS):ctx.moveTo(tt.x,tt.y-tt.z*ZS);}ctx.stroke();
+    ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(f.x,f.y,Math.max(2.5,6-zr*0.012),Math.max(1.6,3.6-zr*0.01),0,0,7);ctx.fill();
+    const ox=f.x,oy=f.y-zr,rad=5+zr*0.02;
+    const rg=ctx.createRadialGradient(ox-rad*0.3,oy-rad*0.3,1,ox,oy,rad+5);rg.addColorStop(0,'#fff');rg.addColorStop(.5,col);rg.addColorStop(1,hexA(col,0));ctx.fillStyle=rg;ctx.beginPath();ctx.arc(ox,oy,rad+5,0,7);ctx.fill();
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(ox,oy,rad*0.55,0,7);ctx.fill();}
+}
+function drawAimUI(){const ce=centers[kings[S.current].hex],col=COLORS[S.current].c,st=S.fire.stage;
+  if(st==='angle'||(st!=='angle'&&S.fire.E!=null)){const E=st==='angle'?curAngle():S.fire.E;
+    ctx.strokeStyle='rgba(180,225,255,.25)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*1.0,-Math.PI/2,0);ctx.stroke();
+    ctx.strokeStyle=st==='angle'?'#bdeBff':'rgba(160,235,255,.55)';ctx.lineWidth=st==='angle'?3:2;ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(ce.x+Math.cos(-E)*HEXR*1.0,ce.y+Math.sin(-E)*HEXR*1.0);ctx.stroke();}
+  if(st==='power'||(st==='spin'&&S.fire.P!=null)){const P=st==='power'?curPower():S.fire.P;
+    ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*1.18,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
+    ctx.strokeStyle=st==='power'?'#ffd27a':'rgba(255,210,122,.6)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*1.18,Math.PI*0.15,Math.PI*0.15+P*Math.PI*0.7);ctx.stroke();}
+  if(st==='spin'){const th=curSpin();ctx.strokeStyle='#ff9bb0';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(ce.x+Math.cos(th)*HEXR*1.25,ce.y+Math.sin(th)*HEXR*1.25);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ce.x+Math.cos(th)*HEXR*1.25,ce.y+Math.sin(th)*HEXR*1.25,4,0,7);ctx.fill();}
 }
 function drawCrown(x,y,col){const s=Math.max(0.8,HEXR/30);ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle=col;ctx.strokeStyle='#06141a';ctx.lineWidth=1.5;ctx.beginPath();
   ctx.moveTo(-9,6);ctx.lineTo(-9,-3);ctx.lineTo(-4,1);ctx.lineTo(0,-6);ctx.lineTo(4,1);ctx.lineTo(9,-3);ctx.lineTo(9,6);ctx.closePath();ctx.fill();ctx.stroke();
@@ -209,20 +215,17 @@ function drawCrown(x,y,col){const s=Math.max(0.8,HEXR/30);ctx.save();ctx.transla
 function loop(){
   if(S){
     if(proj.length){for(const p of proj){
-        const cs=Math.cos(p.spin),sn=Math.sin(p.spin),nvx=p.vx*cs-p.vy*sn,nvy=p.vx*sn+p.vy*cs;p.vx=nvx;p.vy=nvy;   // curve
-        p.vx*=FR;p.vy*=FR;p.spin*=SPINDECAY;p.x+=p.vx;p.y+=p.vy;
-        const stp=Math.hypot(p.vx,p.vy);p.dist+=stp;p.alt=clamp(p.dist/(settings.clear*Math.sqrt(3)*HEXR),0,1);
-        p.trail.push({x:p.x,y:p.y});if(p.trail.length>16)p.trail.shift();
-        // interior walls block only while the disc is still low (alt<1); once it climbs past Wall-clear hexes it flies over
-        if(p.alt<1)for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.84){
-          let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*BOUNCEK;p.vy=(p.vy-2*dot*ny)*BOUNCEK;p.x=wc.x+nx*HEXR*0.92;p.y=wc.y+ny*HEXR*0.92;p.bounces++;break;}}
-        // outer rim: bank back in — the disc never leaves the map
+        p.x+=p.vx;p.y+=p.vy;p.z+=p.vz;p.vz-=GRAVz;p.vx*=AIRFR;p.vy*=AIRFR;
+        if(p.z<=0){p.z=0;if(p.vz<0){p.vz=-p.vz*ZREST;p.vx*=BDAMP;p.vy*=BDAMP;p.bounces++;}}
+        // walls block only when the ball is lower than the wall height
+        if(p.z<wallH())for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.84){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*BDAMP;p.vy=(p.vy-2*dot*ny)*BDAMP;p.x=wc.x+nx*HEXR*0.9;p.y=wc.y+ny*HEXR*0.9;p.bounces++;break;}}
         const dc=Math.hypot(p.x-boardCx,p.y-boardCy);if(dc>boardRad){const nx=(p.x-boardCx)/dc,ny=(p.y-boardCy)/dc,dot=p.vx*nx+p.vy*ny;if(dot>0){p.vx=(p.vx-2*dot*nx)*RIMK;p.vy=(p.vy-2*dot*ny)*RIMK;}p.x=boardCx+nx*(boardRad-1);p.y=boardCy+ny*(boardRad-1);p.bounces++;}
-        if(Math.hypot(p.vx,p.vy)<SETTLE||p.bounces>50)p.done=true;}
+        p.trail.push({x:p.x,y:p.y,z:p.z});if(p.trail.length>22)p.trail.shift();
+        if((Math.hypot(p.vx,p.vy)<SETTLE&&p.z<2&&Math.abs(p.vz)<1.4)||p.bounces>60)p.done=true;}
       const settled=proj.filter(p=>p.done);
       for(const p of settled){const hi=nearestHexWithin(p.x,p.y,HEXR*0.95);if(hi<0||cells[hi].isVoid)continue;
         const kp=kings.findIndex((k,j)=>S.alive[j]&&k.hex===hi);
-        if(kp>=0){if(kp!==p.team){if(shoveKing(kp,hi,p))landEnergy(cells,hi,p.team,p.e);}flash(hi);continue;}   // a disc shoves a crown, never kills it — only a blast does
+        if(kp>=0){if(kp!==p.team){if(shoveKing(kp,hi,p))landEnergy(cells,hi,p.team,p.e);}flash(hi);continue;}
         landEnergy(cells,hi,p.team,p.e);flash(hi);}
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
@@ -232,63 +235,66 @@ function loop(){
   requestAnimationFrame(loop);
 }
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
+function flash(i,heal){if(cells[i]){cells[i]._boom=true;cells[i]._heal=!!heal;setTimeout(()=>{if(cells[i]){cells[i]._boom=false;cells[i]._heal=false;}},190);}}
 function xy(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(CW/r.width),y:(e.clientY-r.top)*(CH/r.height)};}
-cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||!isHuman(S.current))return;const p=xy(e);down=p;swipe=[{x:p.x,y:p.y,t:performance.now()}];pulling=false;cv.setPointerCapture(e.pointerId);});
-cv.addEventListener('pointermove',e=>{if(!down||busy)return;const p=xy(e);swipe.push({x:p.x,y:p.y,t:performance.now()});if(swipe.length>60)swipe.shift();if(Math.hypot(p.x-down.x,p.y-down.y)>12)pulling=true;});
-cv.addEventListener('pointerup',e=>{if(!down||busy){down=null;return;}const up=xy(e);
-  if(pulling){throwDisc();pulling=false;down=null;swipe=[];return;}
-  const hex=nearestHexWithin(up.x,up.y,HEXR);                  // tap → one step (1 action)
-  if(hex>=0&&reachSet.has(hex)){doMove(hex);}
-  down=null;});
+cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||!isHuman(S.current))return;down=xy(e);downmoved=false;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(!down)return;const p=xy(e);if(Math.hypot(p.x-down.x,p.y-down.y)>14)downmoved=true;});
+cv.addEventListener('pointerup',e=>{if(!down){return;}const up=xy(e);const tap=!downmoved;down=null;if(busy||!isHuman(S.current)||S.over)return;
+  if(S.fire){if(tap)advanceFire();return;}
+  if(tap){const hex=nearestHexWithin(up.x,up.y,HEXR);if(hex>=0&&reachSet.has(hex))doMove(hex);}
+});
+document.getElementById('aim').addEventListener('click',()=>{if(!S||S.over||busy||!isHuman(S.current))return;
+  if(S.fire){S.fire=null;reachSet=kingReach(S.current);statusTurn();return;}
+  if(!canThrow()){status.innerHTML=`<b>Move first.</b> Your last action must be a step — tap a glowing hex.`;return;}
+  S.fire={stage:'angle',E:null,P:null};reachSet=new Set();statusTurn();});
 document.getElementById('pass').addEventListener('click',()=>{if(!S||S.over||busy||!isHuman(S.current))return;
+  if(S.fire){S.fire=null;reachSet=kingReach(S.current);}
   if(!S.moved){status.innerHTML=`<b>You must step one hex before ending your turn.</b> Tap a glowing hex.`;return;}
   endTurn();});
-
-function launchDisc(me,vx,vy,spin){busy=true;reachSet=new Set();const k=centers[kings[me].hex];
-  proj=[{x:k.x,y:k.y,vx,vy,spin:clamp(spin,-SPINCLAMP,SPINCLAMP),team:me,e:Math.max(1,settings.value|0),bounces:0,dist:0,alt:0,trail:[],roll:0,done:false}];}
-function flash(i){if(cells[i]){cells[i]._boom=true;setTimeout(()=>{if(cells[i])cells[i]._boom=false;},170);}}
-function shoveKing(victim,fromHex,p){       // push a crown one hex the way the disc was travelling
+function advanceFire(){const f=S.fire;
+  if(f.stage==='angle'){f.E=curAngle();f.stage='power';statusTurn();}
+  else if(f.stage==='power'){f.P=curPower();f.stage='spin';statusTurn();}
+  else{const th=curSpin();const E=f.E,P=f.P;S.fire=null;launchBall(S.current,E,P,th);}
+}
+function launchBall(me,E,P,theta){busy=true;reachSet=new Set();const k=centers[kings[me].hex];
+  const Sp=4+P*9, vh=Sp*Math.cos(E)*0.9, vz=Sp*Math.sin(E)*1.3;
+  proj=[{x:k.x,y:k.y,z:0,vx:Math.cos(theta)*vh,vy:Math.sin(theta)*vh,vz,team:me,e:Math.max(1,settings.value|0),bounces:0,trail:[],done:false}];}
+function shoveKing(victim,fromHex,p){
   let dx=p.vx,dy=p.vy;if(Math.hypot(dx,dy)<0.25&&p.trail.length>3){const a=p.trail[p.trail.length-1],b=p.trail[p.trail.length-4];dx=a.x-b.x;dy=a.y-b.y;}
   const dir=Math.atan2(dy,dx);let dest=-1,bestDot=-2;
   for(const n of adj[fromHex]){if(cells[n].isVoid)continue;if(kings.some((k,j)=>S.alive[j]&&k.hex===n))continue;
     const a=Math.atan2(centers[n].y-centers[fromHex].y,centers[n].x-centers[fromHex].x),dot=Math.cos(a-dir);if(dot>bestDot){bestDot=dot;dest=n;}}
-  if(dest<0||bestDot<0.25)return false;     // braced against a wall, the rim, or another crown — no give
+  if(dest<0||bestDot<0.25)return false;
   kings[victim].hex=dest;cells[dest].owner=victim;if(cells[dest].count<1)cells[dest].count=1;flash(dest);return true;
-}
-function throwDisc(){
-  const me=S.current;
-  if(!S.moved&&S.ap<=1){status.innerHTML=`<b>Move first.</b> Your last action this turn must be a step — tap a glowing hex.`;reachSet=kingReach(me);swipe=[];return;}
-  if(swipe.length<2){busy=false;return;}
-  const last=swipe[swipe.length-1];let ref=swipe[0];
-  for(let i=swipe.length-1;i>=0;i--){if(last.t-swipe[i].t>=70){ref=swipe[i];break;}}
-  const dx=last.x-ref.x,dy=last.y-ref.y,dt=Math.max(16,last.t-ref.t),len=Math.hypot(dx,dy);
-  if(len<6){busy=false;reachSet=kingReach(me);return;}
-  const dir=Math.atan2(dy,dx),v0=clamp((len/dt)*MS2F*SWIPEGAIN,4,VMAX);
-  let turn=0;for(let i=2;i<swipe.length;i++){const ax=swipe[i-1].x-swipe[i-2].x,ay=swipe[i-1].y-swipe[i-2].y,bx=swipe[i].x-swipe[i-1].x,by=swipe[i].y-swipe[i-1].y;
-    if(Math.hypot(ax,ay)<2||Math.hypot(bx,by)<2)continue;turn+=Math.atan2(ax*by-ay*bx,ax*bx+ay*by);}
-  launchDisc(me,Math.cos(dir)*v0,Math.sin(dir)*v0,turn*CURVEK);
 }
 function doMove(hex){const me=S.current;kings[me].hex=hex;cells[hex].owner=me;if(cells[hex].count<1)cells[hex].count=1;S.moved=true;afterAction();}
 async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;afterAction();}
 async function animateChain(myGen){let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
-  ex.forEach(i=>cells[i]._boom=true);await delay(140);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);await delay(110);}}
+  for(const i of ex){const kp=kings.findIndex((k,j)=>S.alive[j]&&k.hex===i);if(kp>=0&&cells[i].owner===kp&&kings[kp].hp<HPCAP){kings[kp].hp++;flash(i,true);}}   // self-blast on your own crown heals
+  ex.forEach(i=>{if(!cells[i]._heal)cells[i]._boom=true;});await delay(140);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);renderScore();await delay(110);}}
 function checkCaptures(){
   for(let p=0;p<S.players;p++){if(!S.alive[p])continue;const h=kings[p].hex,o=cells[h].owner;
     if(o!=null&&o!==p&&cells[h].count>0){kings[p].hp--;
       if(kings[p].hp<=0){S.alive[p]=false;for(const c of cells)if(c.owner===p)c.owner=o;}
       else{cells[h].owner=p;cells[h].count=Math.max(1,cells[h].count);}}}
   const al=[];for(let p=0;p<S.players;p++)if(S.alive[p])al.push(p);
-  if(al.length<=1){S.over=true;S.winner=al[0]!=null?al[0]:S.current;renderScore();renderAP();showBanner();return true;}
+  if(al.length<=1){S.over=true;S.winner=al[0]!=null?al[0]:S.current;S.reason='blast';renderScore();renderAP();showBanner();return true;}
   return false;
 }
 function afterAction(){
   busy=false;
   if(checkCaptures())return;
   S.ap--;renderScore();renderAP();
-  if(!S.moved&&kingReach(S.current).size===0){mate(S.current);return;}   // trapped before the mandatory step → checkmate
+  if(!S.moved&&kingReach(S.current).size===0){mate(S.current);return;}
   if(S.ap<=0){endTurn();return;}
   if(S.ai[S.current]){scheduleAI();}
   else{reachSet=kingReach(S.current);statusTurn();}
+}
+function mate(p){
+  S.alive[p]=false;for(const c of cells)if(c.owner===p){c.owner=null;c.count=0;}
+  const al=[];for(let q=0;q<S.players;q++)if(S.alive[q])al.push(q);
+  if(al.length<=1){S.over=true;S.winner=al[0]!=null?al[0]:p;S.reason='checkmate';renderScore();renderAP();showBanner();return;}
+  advance();beginTurn();
 }
 function endTurn(){
   S.turns++;
@@ -296,24 +302,24 @@ function endTurn(){
   advance();beginTurn();
 }
 function advance(){let g=0;do{S.current=(S.current+1)%S.players;g++;if(S.alive[S.current])break;}while(g<S.players*2);}
-function scheduleAI(){const myGen=gen;setTimeout(()=>{if(myGen!==gen||S.over||busy)return;aiAct();},420);}
+function scheduleAI(){const myGen=gen;setTimeout(()=>{if(myGen!==gen||S.over||busy)return;aiAct();},440);}
 function aiAct(){const me=S.current,V=Math.max(1,settings.value|0),mc=centers[kings[me].hex];
   let kp=-1,bd=1e9;for(let p=0;p<S.players;p++){if(p===me||!S.alive[p])continue;const d=Math.hypot(centers[kings[p].hex].x-mc.x,centers[kings[p].hex].y-mc.y);if(d<bd){bd=d;kp=p;}}
-  // take the mandatory step first — close on the nearest enemy crown (or sidestep if already in range)
   if(!S.moved){const rs=kingReach(me);if(rs.size===0){mate(me);return;}const goal=kp>=0?centers[kings[kp].hex]:{x:boardCx,y:boardCy};let best=null,bb=1e9;
     for(const h of rs){const d=Math.hypot(centers[h].x-goal.x,centers[h].y-goal.y);if(d<bb){bb=d;best=h;}}
     if(kp>=0&&bd<boardRad*0.6&&Math.random()<0.5){const arr=[...rs];best=arr[(Math.random()*arr.length)|0];}
     doMove(best);return;}
-  // engineer a blast: build a hex NEXT TO the enemy crown until it bursts into it
   let tgt=-1,bestS=-1e9;
   if(kp>=0){const h=kings[kp].hex;for(const n of adj[h]){if(cells[n].isVoid)continue;if(kings.some((k,p2)=>S.alive[p2]&&k.hex===n))continue;
     const c=cells[n],m=critMass(cells,adj,n),after=c.count+V;let s=(after-m)+c.count*0.4;if(after>=m)s+=60;if(c.owner!=null&&c.owner!==me)s+=4;if(s>bestS){bestS=s;tgt=n;}}}
   if(tgt<0){for(let i=0;i<cells.length;i++){const c=cells[i];if(c.isVoid)continue;if(kings.some((k,p2)=>S.alive[p2]&&k.hex===i))continue;
     const m=critMass(cells,adj,i),after=c.count+V;let s;if(after>=m){s=100+(c.owner!=null&&c.owner!==me?20+c.count:c.count);}else{s=after-m+(c.owner===me?0:-2);}if(s>bestS){bestS=s;tgt=i;}}}
   if(tgt<0)tgt=(Math.random()*cells.length)|0;
-  const T=centers[tgt],ddx=T.x-mc.x,ddy=T.y-mc.y,d=Math.hypot(ddx,ddy),aim=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.22;
-  const v0=clamp(d*(1-FR)*(0.92+Math.random()*0.18),5,VMAX),spin=(Math.random()-.5)*0.03;
-  launchDisc(me,Math.cos(aim)*v0,Math.sin(aim)*v0,spin);
+  const T=centers[tgt],ddx=T.x-mc.x,ddy=T.y-mc.y,d=Math.hypot(ddx,ddy),theta=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.3;
+  const E=(34+Math.random()*30)*Math.PI/180;                   // pick an arc
+  const need=d/(Math.cos(E)*0.9*22);                           // rough power to reach (tuned to physics)
+  const P=clamp(need+(Math.random()-.5)*0.25,0.12,1);
+  launchBall(me,E,P,theta);
 }
 function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;
   bannerSub.textContent=S.reason==='checkmate'?'Checkmate — the trapped crown had no move.':(S.byTerritory?'Most territory at the round limit.':'Last launcher standing.');banner.classList.add('show');}
