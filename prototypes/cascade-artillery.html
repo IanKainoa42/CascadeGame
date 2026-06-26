@@ -68,20 +68,20 @@
     <ul>
       <li><b>You command a launcher</b> (the crown in your color). Each turn you get <b>Action points</b> — spend each on <b>one shot</b> or <b>one single step</b>. Mix them, but <b>at least one must be a step</b>.</li>
       <li><b>Firing is three taps.</b> Press <span class="k">Aim &amp; fire</span>, then tap the board three times: <b>1) lock the angle</b> (the gauge sweeps low→high — steeper arcs higher), <b>2) lock the power</b> (the bar sweeps), <b>3) release</b> while the <b>direction spinner</b> whirls around your crown. It fires whichever way it's pointing the instant you tap — so timing is everything.</li>
-      <li><b>It bounces like a marble.</b> The shot arcs up and bounces along, banking off walls and the outer rim — nothing leaves the map. Where it finally settles is where it lands. It's a bit like mini-golf: read the caroms.</li>
+      <li><b>It bounces like a marble — and every bounce SLAMS.</b> Each impact paints orbs in a zone, and the <b>faster it's moving the bigger the blast radius</b>. It decays fast now (a few hard hits, not endless), banking off interior walls and the <b>hexagon's flat edge walls</b> — nothing leaves the arena. Read the caroms.</li>
       <li><b>Height clears walls.</b> A high, steep arc sails <b>over</b> a stone wall; a low, flat shot <b>bounces off</b> it. <span class="k">Wall ht</span> sets how tall the walls are. So pick your angle for the obstacle.</li>
       <li><b>Your ground is sticky.</b> A shot on <b>your own color builds it 2×</b>; an enemy shot on your hex only <b>chips it at half that rate</b> and has to grind it to nothing before it flips. Territory near your crown becomes a fortress — but fortifying costs shots you're not throwing at them.</li>
       <li><b>You must move one hex every turn.</b> Trap an enemy crown with <b>no open hex to step to and that's checkmate</b> — they're out. A shot that lands on a crown <b>shoves it</b> one hex (never kills it). Herd them into a trap.</li>
       <li><b>Only a blast takes a crown.</b> Build a hex <i>next to</i> a crown until it overloads and <b>bursts into it</b>. <b>King HP</b> = blasts to kill. <b>Detonate a blast on your OWN crown and you heal +1 life</b> — so cascading into yourself is a repair move. Last launcher (or last not checkmated) wins.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v7.1 — 3-tap timing fire, bouncing-marble physics, height-clears-walls, self-blast heals, and sticky ground (own 2× / enemy ½). Open question: should a shot also blow up where it lands, or only build orbs? Tell me.</p>
+    <p style="color:#8e9ab8;font-size:12px">v7.2 — impact zones on every bounce (speed = blast radius), fast decay, hexagon edge walls, sticky ground (own 2× / enemy ½), self-blast heals. Tune knobs I can dial: bounce decay, impact radius, deposit strength.</p>
   </details>
   <footer>Angle, power, release — then watch it carom home.</footer>
 </div>
 <script>
 const COLORS=[{n:'Cyan',c:'#22d3ee'},{n:'Rose',c:'#fb7185'},{n:'Amber',c:'#f5b53d'},{n:'Violet',c:'#a78bfa'}];
 const CW=820, CH=600, cx=410, cy=300;
-const GRAVz=0.9, ZREST=0.6, BDAMP=0.84, AIRFR=0.99, SETTLE=0.55, ZS=1.0, RIMK=0.84;
+const GRAVz=1.05, ZREST=0.42, BDAMP=0.7, AIRFR=0.985, SETTLE=1.25, ZS=1.0, RIMK=0.78, IMPR=0.06, BOUNCEMAX=14;
 const EMIN=22, EMAX=72, ANGP=1100, POWP=850, SPINSPD=0.0042, HPCAP=6;   // meter periods (ms) / spinner speed (rad/ms)
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 let N=4, HEXR=36;
@@ -101,14 +101,16 @@ function resolvePure(cells,adj){let ch=0,g=0;while(g++<100000){if(distinctOwners
 function landEnergy(cells,hex,owner,E){const c=cells[hex];if(c.isVoid||E<=0)return;c.count+=E;c.owner=owner;}
 /* ---------- END ENGINE ---------- */
 
-let cells=[],adj=[],centers=[],boardCx=cx,boardCy=cy,boardRad=0;
+let cells=[],adj=[],centers=[],boardCx=cx,boardCy=cy,boardRad=0,boardWalls=[],apoR=0;
 function layout(){
   const coords=genCoords(N);adj=buildAdj(coords);
   HEXR=Math.min((CW-58)/(Math.sqrt(3)*(2*N+1)),(CH-120)/(1.5*2*N+2));HEXR=Math.min(HEXR,46);
   const pts=coords.map(([q,r])=>({x:Math.sqrt(3)*HEXR*(q+r/2),y:1.5*HEXR*r}));
   let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;pts.forEach(p=>{mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y);});
   const ox=cx-(mnx+mxx)/2,oy=cy-(mny+mxy)/2;
-  centers=pts.map(p=>({x:p.x+ox,y:p.y+oy}));boardCx=cx;boardCy=cy;boardRad=Math.max(mxx-mnx,mxy-mny)/2+HEXR;return coords;
+  centers=pts.map(p=>({x:p.x+ox,y:p.y+oy}));boardCx=cx;boardCy=cy;boardRad=Math.max(mxx-mnx,mxy-mny)/2+HEXR;
+  apoR=boardRad*0.9;boardWalls=[];for(let k=0;k<6;k++){const a=(30+60*k)*Math.PI/180;boardWalls.push({nx:Math.cos(a),ny:Math.sin(a),d:apoR});}
+  return coords;
 }
 function nearestHex(x,y){let bi=-1,bd=1e9;for(let i=0;i<centers.length;i++){if(cells[i].isVoid)continue;const d=(centers[i].x-x)**2+(centers[i].y-y)**2;if(d<bd){bd=d;bi=i;}}return bi;}
 function nearestHexWithin(x,y,maxD){const i=nearestHex(x,y);if(i<0)return -1;return Math.hypot(centers[i].x-x,centers[i].y-y)<=maxD?i:-1;}
@@ -176,8 +178,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function draw(){
   ctx.clearRect(0,0,CW,CH);
   const g=ctx.createRadialGradient(cx,cy,40,cx,cy,Math.max(CW,CH)*0.62);g.addColorStop(0,'#0e1730');g.addColorStop(1,'#080d1a');ctx.fillStyle=g;ctx.fillRect(0,0,CW,CH);
-  ctx.strokeStyle='rgba(150,185,255,.16)';ctx.lineWidth=9;ctx.beginPath();ctx.arc(boardCx,boardCy,boardRad+3,0,7);ctx.stroke();
-  ctx.strokeStyle='rgba(170,205,255,.4)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(boardCx,boardCy,boardRad,0,7);ctx.stroke();
+  {const RB=apoR/Math.cos(Math.PI/6);ctx.lineWidth=9;ctx.strokeStyle='rgba(150,185,255,.16)';ctx.beginPath();for(let k=0;k<6;k++){const a=60*k*Math.PI/180,px=boardCx+RB*Math.cos(a),py=boardCy+RB*Math.sin(a);k?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.stroke();
+   ctx.lineWidth=2.5;ctx.strokeStyle='rgba(175,210,255,.5)';ctx.beginPath();for(let k=0;k<6;k++){const a=60*k*Math.PI/180,px=boardCx+RB*Math.cos(a),py=boardCy+RB*Math.sin(a);k?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.stroke();}
   for(let i=0;i<cells.length;i++){const c=cells[i],ce=centers[i];
     if(c.isVoid){hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#475066';ctx.fill();ctx.strokeStyle='#2a3142';ctx.lineWidth=2;ctx.stroke();
       ctx.fillStyle='rgba(255,255,255,.10)';hexPath(ce.x,ce.y-3,HEXR-8);ctx.fill();ctx.fillStyle='rgba(0,0,0,.22)';hexPath(ce.x,ce.y+4,HEXR-9);ctx.fill();continue;}
@@ -222,18 +224,15 @@ function drawCrown(x,y,col){const s=Math.max(0.8,HEXR/30);ctx.save();ctx.transla
 function loop(){
   if(S){
     if(proj.length){for(const p of proj){
-        p.x+=p.vx;p.y+=p.vy;p.z+=p.vz;p.vz-=GRAVz;p.vx*=AIRFR;p.vy*=AIRFR;
-        if(p.z<=0){p.z=0;if(p.vz<0){p.vz=-p.vz*ZREST;p.vx*=BDAMP;p.vy*=BDAMP;p.bounces++;}}
-        // walls block only when the ball is lower than the wall height
+        const pvz=p.vz;p.x+=p.vx;p.y+=p.vy;p.z+=p.vz;p.vz-=GRAVz;p.vx*=AIRFR;p.vy*=AIRFR;
+        if(p.z<=0){p.z=0;if(p.vz<0){const sp=Math.hypot(p.vx,p.vy,Math.abs(pvz));p.vz=-p.vz*ZREST;p.vx*=BDAMP;p.vy*=BDAMP;p.bounces++;impact(p.x,p.y,p.team,p.e,sp,p);}}
+        // interior stone walls block only when the ball is lower than the wall height
         if(p.z<wallH())for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.84){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*BDAMP;p.vy=(p.vy-2*dot*ny)*BDAMP;p.x=wc.x+nx*HEXR*0.9;p.y=wc.y+ny*HEXR*0.9;p.bounces++;break;}}
-        const dc=Math.hypot(p.x-boardCx,p.y-boardCy);if(dc>boardRad){const nx=(p.x-boardCx)/dc,ny=(p.y-boardCy)/dc,dot=p.vx*nx+p.vy*ny;if(dot>0){p.vx=(p.vx-2*dot*nx)*RIMK;p.vy=(p.vy-2*dot*ny)*RIMK;}p.x=boardCx+nx*(boardRad-1);p.y=boardCy+ny*(boardRad-1);p.bounces++;}
-        p.trail.push({x:p.x,y:p.y,z:p.z});if(p.trail.length>22)p.trail.shift();
-        if((Math.hypot(p.vx,p.vy)<SETTLE&&p.z<2&&Math.abs(p.vz)<1.4)||p.bounces>60)p.done=true;}
-      const settled=proj.filter(p=>p.done);
-      for(const p of settled){const hi=nearestHexWithin(p.x,p.y,HEXR*0.95);if(hi<0||cells[hi].isVoid)continue;
-        const kp=kings.findIndex((k,j)=>S.alive[j]&&k.hex===hi);
-        if(kp>=0){if(kp!==p.team){if(shoveKing(kp,hi,p))depositShot(hi,p.team,p.e);}flash(hi);continue;}
-        depositShot(hi,p.team,p.e);flash(hi);}
+        // arena edge walls (the hexagon perimeter) — bank off the nearest flat wall
+        let over=0,bw=null;for(const w of boardWalls){const s=(p.x-boardCx)*w.nx+(p.y-boardCy)*w.ny-w.d;if(s>over){over=s;bw=w;}}
+        if(bw){const dot=p.vx*bw.nx+p.vy*bw.ny;if(dot>0){p.vx=(p.vx-2*dot*bw.nx)*RIMK;p.vy=(p.vy-2*dot*bw.ny)*RIMK;}p.x-=bw.nx*(over+0.5);p.y-=bw.ny*(over+0.5);p.bounces++;}
+        p.trail.push({x:p.x,y:p.y,z:p.z});if(p.trail.length>16)p.trail.shift();
+        if((Math.hypot(p.vx,p.vy)<SETTLE&&p.z<2&&Math.abs(p.vz)<1.4)||p.bounces>BOUNCEMAX)p.done=true;}
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
     }
@@ -265,7 +264,16 @@ function advanceFire(){const f=S.fire;
 }
 function launchBall(me,E,P,theta){busy=true;reachSet=new Set();const k=centers[kings[me].hex];
   const Sp=4+P*9, vh=Sp*Math.cos(E)*0.9, vz=Sp*Math.sin(E)*1.3;
-  proj=[{x:k.x,y:k.y,z:0,vx:Math.cos(theta)*vh,vy:Math.sin(theta)*vh,vz,team:me,e:Math.max(1,settings.value|0),bounces:0,trail:[],done:false}];}
+  proj=[{x:k.x,y:k.y,z:0,vx:Math.cos(theta)*vh,vy:Math.sin(theta)*vh,vz,team:me,e:Math.max(1,settings.value|0),bounces:0,shoved:false,trail:[],done:false}];}
+// each bounce paints an impact zone — faster impact = bigger radius (Rocket-League slam)
+function impact(bx,by,owner,V,speed,p){
+  const rpx=clamp(HEXR*(0.4+speed*IMPR),HEXR*0.4,HEXR*1.55);
+  const ci=nearestHexWithin(bx,by,HEXR*0.85);
+  if(ci>=0){const kp=kings.findIndex((k,j)=>S.alive[j]&&k.hex===ci);if(kp>=0){if(kp!==owner&&!p.shoved&&speed>5){if(shoveKing(kp,ci,p))p.shoved=true;}flash(ci);}}
+  for(let i=0;i<cells.length;i++){if(cells[i].isVoid)continue;if(kings.some((k,j)=>S.alive[j]&&k.hex===i))continue;
+    const d=Math.hypot(centers[i].x-bx,centers[i].y-by);if(d>rpx)continue;
+    depositShot(i,owner,d<HEXR*0.55?V:1);flash(i);}   // full punch at the center, light splash around
+}
 function shoveKing(victim,fromHex,p){
   let dx=p.vx,dy=p.vy;if(Math.hypot(dx,dy)<0.25&&p.trail.length>3){const a=p.trail[p.trail.length-1],b=p.trail[p.trail.length-4];dx=a.x-b.x;dy=a.y-b.y;}
   const dir=Math.atan2(dy,dx);let dest=-1,bestDot=-2;
