@@ -41,7 +41,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>CASCADE · PUCK</h1><span class="tag">tilt to curve · power · sling it — glides like air hockey</span></header>
+  <header class="top"><h1>CASCADE · PUCK</h1><span class="tag">air hockey puck · bank off walls &amp; your own pucks · sling the spin</span></header>
   <div class="controls">
     <div class="group"><label>Players</label><div class="seg" data-group="players"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Board</label><div class="seg" data-group="board"><button data-v="3">S</button><button data-v="4">M</button><button data-v="5">L</button></div></div>
@@ -66,13 +66,13 @@
     <summary>How to play</summary>
     <ul>
       <li><b>You command a launcher</b> (the crown in your color). Each turn you get <b>Action points</b> — spend each on <b>one throw</b> or <b>one single step</b>. Mix them, but <b>at least one must be a step</b>.</li>
-      <li><b>Throwing is three taps.</b> Press <span class="k">Aim &amp; throw</span>, then tap three times: <b>1) tilt</b> (the dial sweeps left↔right — banks the puck so it <b>curves</b> that way; center = straight), <b>2) power</b> (the bar sweeps), <b>3) release</b> as it whirls on a string — it <b>slings off sideways</b> (the pink arrow), so time the spin.</li>
-      <li><b>It's a puck — it glides like air hockey</b> (a touch more friction) and <b>curves</b> as it slides, banking off walls. Tilt lets you <b>bend it around a wall</b> onto a target you can't hit straight. Where it coasts to a stop is where it lands.</li>
-      <li><b>The rim kicks it faster.</b> Banking off the hexagon's outer edge walls <b>speeds the puck up</b> (watch for the spark), so <b>long shots want a bank</b>. Interior stone walls just bleed speed — curve around them.</li>
+      <li><b>Throwing is two taps.</b> Press <span class="k">Aim &amp; throw</span>, then tap twice: <b>1) power</b> (the bar sweeps), <b>2) release</b> as the puck whirls on a string — it <b>slings off sideways</b> (the pink arrow), so time the spin. The puck flies <b>straight</b>.</li>
+      <li><b>It's billiards on an air-hockey table.</b> The puck glides straight, banks off walls, and <b>coasts to a stop</b> — where it stops is where it lands. <b>Every settled shot leaves a puck</b>, and new shots <b>carom off those pucks</b> — bank trick-shots off your own pucks (the rim too).</li>
+      <li><b>The rim kicks it faster.</b> Banking off the hexagon's outer edge walls <b>speeds the puck up</b> (watch for the spark), so <b>long shots want a bank</b>. Interior stone walls just bleed speed — go around them.</li>
       <li><b>It lands a crater.</b> Where it stops it paints orbs — full punch at the center, light splash around — <b>bigger the harder you threw it</b>. <b>Your own color builds 2×; enemy hits chip at half.</b></li>
       <li><b>You must move one hex every turn</b> — trap a crown with no open step and that's <b>checkmate</b>. A puck that stops on a crown <b>shoves it</b> one hex (never kills it). <b>Only a blast kills a crown</b> — build a hex next to it until it bursts in. <b>Detonate on your OWN crown to heal +1.</b> Last launcher (or last not checkmated) wins.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v8 — gliding puck (air-hockey slide + tilt-curve), sling release, rim bank-boost, crater impact, sticky ground, self-heal.</p>
+    <p style="color:#8e9ab8;font-size:12px">v8.1 — straight air-hockey puck + billiards (carom off your settled pucks), no curve, sling release, rim bank-boost, crater impact, sticky ground, self-heal.</p>
   </details>
   <footer>Tilt the curve, sling it, bank it home.</footer>
 </div>
@@ -118,7 +118,7 @@ function depositShot(hex,owner,V){const c=cells[hex];if(c.isVoid||V<=0)return;
 function postDeposit(n,me,V){const c=cells[n];if(c.owner==null||c.count<=0)return{owner:me,count:V};if(c.owner===me)return{owner:me,count:c.count+2*V};const nc=c.count-V;return nc<=0?{owner:me,count:Math.max(1,-nc)}:{owner:c.owner,count:nc};}
 
 let settings={players:2,board:4,actions:2,value:2,walls:4,kingHP:2,seats:[false,true,false,false]};
-let S=null,kings=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,reachSet=new Set(),busy=false,gen=0;
+let S=null,kings=[],wallHexes=[],proj=[],fx=[],stones=[],down=null,downmoved=false,reachSet=new Set(),busy=false,gen=0;
 const isHuman=t=>t===0||(S&&!S.ai[t]);
 const now=()=>performance.now();
 function tri(t,period){const x=((t/period)%1+1)%1;return x<0.5?x*2:2-x*2;}
@@ -139,7 +139,7 @@ function newGame(){
     cells[idx].isVoid=true;cells[midx].isVoid=true;wallHexes.push(idx,midx);}
   S={players:np,current:0,ai:settings.seats.slice(0,np),alive:Array(np).fill(true),ap:settings.actions,moved:false,fire:null,
      over:false,winner:null,reason:'',turns:0,cap:np*Math.max(40,cells.length*2),byTerritory:false,gen:(S?S.gen+1:1)};
-  gen++;busy=false;down=null;proj=[];fx=[];banner.classList.remove('show');
+  gen++;busy=false;down=null;proj=[];fx=[];stones=[];banner.classList.remove('show');
   beginTurn();
 }
 function beginTurn(){
@@ -149,7 +149,7 @@ function beginTurn(){
   else{reachSet=kingReach(S.current);statusTurn();}
 }
 function statusTurn(){
-  if(S.fire){const st=S.fire.stage;status.innerHTML=st==='tilt'?`<b>Tap to set the CURVE.</b> Dial swings left↔right — center is straight.`:st==='power'?`<b>Tap to set the POWER.</b>`:`<b>Tap to RELEASE</b> — it slings off <b>sideways</b> (pink arrow). Time the spin!`;return;}
+  if(S.fire){const st=S.fire.stage;status.innerHTML=st==='power'?`<b>Tap to set the POWER.</b> (Straight shot — bank off walls &amp; your pucks.)`:`<b>Tap to RELEASE</b> — it slings off <b>sideways</b> (pink arrow). Time the spin!`;return;}
   status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+(!S.moved?`you <b>must step one hex</b> (tap a glowing hex). `:``)+`<b>Aim &amp; throw</b> to shoot. <b>${S.ap}</b> left.`;}
 function canThrow(){return S.moved||S.ap>1;}
 function kingReach(me){const start=kings[me].hex,out=new Set();
@@ -187,6 +187,9 @@ function draw(){
       if(c.count===cm-1){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/180);hexPath(ce.x,ce.y,HEXR-4);ctx.stroke();ctx.globalAlpha=1;}}
     if(c._boom){ctx.strokeStyle=c._heal?'#7CFFb0':'#fff';ctx.lineWidth=3;hexPath(ce.x,ce.y,HEXR-2);ctx.stroke();}
   }
+  for(const st of stones){const col=COLORS[st.team].c;ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(st.x,st.y+2,HEXR*0.42,HEXR*0.28,0,0,7);ctx.fill();
+    ctx.fillStyle=hexA(col,.5);ctx.beginPath();ctx.arc(st.x,st.y,HEXR*0.4,0,7);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(st.x,st.y,HEXR*0.4,0,7);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();ctx.arc(st.x-HEXR*0.1,st.y-HEXR*0.1,HEXR*0.16,0,7);ctx.fill();}
   for(let p=0;p<S.players;p++){if(!S.alive[p])continue;const ce=centers[kings[p].hex],col=COLORS[p].c,active=p===S.current&&!S.over;
     ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(ce.x+1,ce.y+4,13,7,0,0,7);ctx.fill();
     if(active){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/300);ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*0.62,0,7);ctx.stroke();ctx.globalAlpha=1;}
@@ -196,20 +199,14 @@ function draw(){
     for(let h=0;h<kings[p].hp;h++){ctx.beginPath();ctx.arc(ce.x-(kings[p].hp-1)*3+h*6,ce.y+HEXR*0.52,2.1,0,7);ctx.fillStyle=col;ctx.fill();}
   }
   if(S.fire&&isHuman(S.current)&&!S.over)drawAimUI();
-  for(const f of proj){const col=COLORS[f.team].c,ang=Math.atan2(f.vy,f.vx);
+  for(const f of proj){const col=COLORS[f.team].c;
     ctx.strokeStyle=hexA(col,.5);ctx.lineWidth=2.5;ctx.beginPath();for(let i=0;i<f.trail.length;i++){const tt=f.trail[i];i?ctx.lineTo(tt.x,tt.y-HOVER):ctx.moveTo(tt.x,tt.y-HOVER);}ctx.stroke();
     ctx.fillStyle='rgba(0,0,0,.30)';ctx.beginPath();ctx.ellipse(f.x,f.y,9,5,0,0,7);ctx.fill();                       // shadow on the table
-    ctx.save();ctx.translate(f.x,f.y-HOVER);ctx.rotate(ang);
-    const tiltY=1-Math.min(0.5,Math.abs(f.spin)*8);                                                                  // bank the disc by its curve
-    const rg=ctx.createRadialGradient(0,0,1,0,0,11);rg.addColorStop(0,'#fff');rg.addColorStop(.5,col);rg.addColorStop(1,hexA(col,0));ctx.fillStyle=rg;ctx.beginPath();ctx.ellipse(0,0,11,6.5*tiltY,0,0,7);ctx.fill();
-    ctx.strokeStyle=hexA(col,.95);ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(0,0,11,6.5*tiltY,0,0,7);ctx.stroke();ctx.restore();}
+    const ox=f.x,oy=f.y-HOVER;const rg=ctx.createRadialGradient(ox-3,oy-3,1,ox,oy,12);rg.addColorStop(0,'#fff');rg.addColorStop(.5,col);rg.addColorStop(1,hexA(col,0));ctx.fillStyle=rg;ctx.beginPath();ctx.arc(ox,oy,11,0,7);ctx.fill();
+    ctx.strokeStyle=hexA(col,.95);ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(ox,oy,11,0,7);ctx.stroke();}
   for(let i=fx.length-1;i>=0;i--){const f=fx[i],age=Date.now()-f.t;if(age>320){fx.splice(i,1);continue;}const a=1-age/320,r=4+age*0.07;ctx.strokeStyle=`rgba(190,225,255,${a*0.85})`;ctx.lineWidth=2.6*a+0.4;ctx.beginPath();ctx.arc(f.x,f.y,r,0,7);ctx.stroke();}
 }
 function drawAimUI(){const ce=centers[kings[S.current].hex],col=COLORS[S.current].c,st=S.fire.stage;
-  if(st==='tilt'||S.fire.tilt!=null){const T=st==='tilt'?curTilt():S.fire.tilt,W=HEXR*1.5;
-    ctx.strokeStyle='rgba(180,225,255,.25)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ce.x-W,ce.y-HEXR*1.05);ctx.lineTo(ce.x+W,ce.y-HEXR*1.05);ctx.stroke();
-    ctx.fillStyle=st==='tilt'?'#bdeBff':'rgba(160,235,255,.6)';ctx.beginPath();ctx.arc(ce.x+T*W,ce.y-HEXR*1.05,5,0,7);ctx.fill();
-    ctx.strokeStyle=hexA(col,.7);ctx.lineWidth=2;ctx.beginPath();for(let s=0;s<=10;s++){const u=s/10,ax=ce.x+(u-0.5)*2*22,ay=ce.y-26-T*18*Math.sin(u*Math.PI);s?ctx.lineTo(ax,ay):ctx.moveTo(ax,ay);}ctx.stroke();}
   if(st==='power'||(st==='spin'&&S.fire.P!=null)){const P=st==='power'?curPower():S.fire.P;
     ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*1.18,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
     ctx.strokeStyle=st==='power'?'#ffd27a':'rgba(255,210,122,.6)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*1.18,Math.PI*0.15,Math.PI*0.15+P*Math.PI*0.7);ctx.stroke();}
@@ -226,15 +223,15 @@ function drawCrown(x,y,col){const s=Math.max(0.8,HEXR/30);ctx.save();ctx.transla
 function loop(){
   if(S){
     if(proj.length){for(const p of proj){
-        const cs=Math.cos(p.spin),sn=Math.sin(p.spin),nvx=p.vx*cs-p.vy*sn,nvy=p.vx*sn+p.vy*cs;p.vx=nvx;p.vy=nvy;   // curve (tilt)
-        p.vx*=FR;p.vy*=FR;p.spin*=SPINDECAY;p.x+=p.vx;p.y+=p.vy;p.life=(p.life||0)+1;
+        p.vx*=FR;p.vy*=FR;p.x+=p.vx;p.y+=p.vy;p.life=(p.life||0)+1;                                      // straight air-hockey glide
         for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.84){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;p.x=wc.x+nx*HEXR*0.9;p.y=wc.y+ny*HEXR*0.9;break;}}
+        for(const st of stones){const dx=p.x-st.x,dy=p.y-st.y,dd=Math.hypot(dx,dy);if(dd<HEXR*0.62&&dd>0.001){const nx=dx/dd,ny=dy/dd,dot=p.vx*nx+p.vy*ny;if(dot<0){p.vx=(p.vx-2*dot*nx)*0.94;p.vy=(p.vy-2*dot*ny)*0.94;}p.x=st.x+nx*HEXR*0.62;p.y=st.y+ny*HEXR*0.62;fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // billiards: carom off pucks
         let over=0,bw=null;for(const w of boardWalls){const s=(p.x-boardCx)*w.nx+(p.y-boardCy)*w.ny-w.d;if(s>over){over=s;bw=w;}}
         if(bw){const dot=p.vx*bw.nx+p.vy*bw.ny;if(dot>0){p.vx=(p.vx-2*dot*bw.nx)*RIMB;p.vy=(p.vy-2*dot*bw.ny)*RIMB;const sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}fx.push({x:p.x,y:p.y,t:Date.now()});}p.x-=bw.nx*(over+0.5);p.y-=bw.ny*(over+0.5);}
         p.trail.push({x:p.x,y:p.y});if(p.trail.length>26)p.trail.shift();
         if(Math.hypot(p.vx,p.vy)<SETTLE||p.life>700)p.done=true;}
       const settled=proj.filter(p=>p.done);
-      for(const p of settled)crater(p);
+      for(const p of settled){crater(p);addStone(p.x,p.y,p.team);}
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
     }
@@ -253,6 +250,7 @@ function crater(p){
 function craterPaint(bx,by,owner,V,power){const rpx=clamp(HEXR*(0.5+power*1.6),HEXR*0.5,HEXR*1.9);
   for(let i=0;i<cells.length;i++){if(cells[i].isVoid)continue;if(kings.some((k,j)=>S.alive[j]&&k.hex===i))continue;
     const d=Math.hypot(centers[i].x-bx,centers[i].y-by);if(d>rpx)continue;depositShot(i,owner,Math.max(1,Math.round(V*(1-0.55*d/rpx))));flash(i);}}
+function addStone(x,y,team){stones.push({x,y,team});const mine=stones.filter(s=>s.team===team);while(mine.length>2){const old=mine.shift();const ix=stones.indexOf(old);if(ix>=0)stones.splice(ix,1);}}
 function xy(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(CW/r.width),y:(e.clientY-r.top)*(CH/r.height)};}
 cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||!isHuman(S.current))return;down=xy(e);downmoved=false;cv.setPointerCapture(e.pointerId);});
 cv.addEventListener('pointermove',e=>{if(!down)return;const p=xy(e);if(Math.hypot(p.x-down.x,p.y-down.y)>14)downmoved=true;});
@@ -263,19 +261,18 @@ cv.addEventListener('pointerup',e=>{if(!down){return;}const up=xy(e);const tap=!
 document.getElementById('aim').addEventListener('click',()=>{if(!S||S.over||busy||!isHuman(S.current))return;
   if(S.fire){S.fire=null;reachSet=kingReach(S.current);statusTurn();return;}
   if(!canThrow()){status.innerHTML=`<b>Move first.</b> Your last action must be a step — tap a glowing hex.`;return;}
-  S.fire={stage:'tilt',tilt:null,P:null};reachSet=new Set();statusTurn();});
+  S.fire={stage:'power',P:null};reachSet=new Set();statusTurn();});
 document.getElementById('pass').addEventListener('click',()=>{if(!S||S.over||busy||!isHuman(S.current))return;
   if(S.fire){S.fire=null;reachSet=kingReach(S.current);}
   if(!S.moved){status.innerHTML=`<b>You must step one hex before ending your turn.</b> Tap a glowing hex.`;return;}
   endTurn();});
 function advanceFire(){const f=S.fire;
-  if(f.stage==='tilt'){f.tilt=curTilt();f.stage='power';statusTurn();}
-  else if(f.stage==='power'){f.P=curPower();f.stage='spin';statusTurn();}
-  else{const th=curSpin();const tilt=f.tilt,P=f.P;S.fire=null;launchPuck(S.current,tilt,P,th+Math.PI/2);}
+  if(f.stage==='power'){f.P=curPower();f.stage='spin';statusTurn();}
+  else{const th=curSpin();const P=f.P;S.fire=null;launchPuck(S.current,P,th+Math.PI/2);}
 }
-function launchPuck(me,tilt,P,theta){busy=true;reachSet=new Set();const k=centers[kings[me].hex];
+function launchPuck(me,P,theta){busy=true;reachSet=new Set();const k=centers[kings[me].hex];
   const Sp=2+P*18;
-  proj=[{x:k.x,y:k.y,vx:Math.cos(theta)*Sp,vy:Math.sin(theta)*Sp,spin:tilt*CURVEK,team:me,e:Math.max(1,settings.value|0),power:P,life:0,trail:[],done:false}];}
+  proj=[{x:k.x,y:k.y,vx:Math.cos(theta)*Sp,vy:Math.sin(theta)*Sp,team:me,e:Math.max(1,settings.value|0),power:P,life:0,trail:[],done:false}];}
 function shoveKing(victim,fromHex,p){
   let dx=p.vx,dy=p.vy;if(Math.hypot(dx,dy)<0.25&&p.trail.length>3){const a=p.trail[p.trail.length-1],b=p.trail[p.trail.length-4];dx=a.x-b.x;dy=a.y-b.y;}
   const dir=Math.atan2(dy,dx);let dest=-1,bestDot=-2;
@@ -334,7 +331,7 @@ function aiAct(){const me=S.current,V=Math.max(1,settings.value|0),mc=centers[ki
   if(tgt<0)tgt=(Math.random()*cells.length)|0;
   const T=centers[tgt],ddx=T.x-mc.x,ddy=T.y-mc.y,d=Math.hypot(ddx,ddy),theta=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.14;
   const P=clamp((d*(1-FR)-2)/18+(Math.random()-.5)*0.08,0.05,1);   // glide ~ Sp/(1-FR); land at the target
-  launchPuck(me,(Math.random()-.5)*0.08,P,theta);
+  launchPuck(me,P,theta);
 }
 function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;
   bannerSub.textContent=S.reason==='checkmate'?'Checkmate — the trapped crown had no move.':(S.byTerritory?'Most territory at the round limit.':'Last launcher standing.');banner.classList.add('show');}
