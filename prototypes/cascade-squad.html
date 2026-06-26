@@ -126,30 +126,35 @@ let S=null,units=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,pull=nu
 const isHuman=t=>t===0||(S&&!S.ai[t]);
 function aliveUnits(team){return units.filter(u=>u.team===team&&u.alive);}
 function teamAlive(team){return aliveUnits(team).length>0;}
-function unitAt(hex){return units.find(u=>u.alive&&u.hex===hex);}
-function anyMoveFor(team){return aliveUnits(team).some(u=>unitReach(units.indexOf(u)).size>0);}
+function unitHexes(u){return u.hex2!=null?[u.hex,u.hex2]:[u.hex];}
+function unitAt(hex){return units.find(u=>u.alive&&(u.hex===hex||u.hex2===hex));}
+function moveCost(u){return u.type==='shield'?2:1;}
+function anyMoveFor(team){return aliveUnits(team).some(u=>(S?S.ap>=moveCost(u):true)&&unitReach(units.indexOf(u)).size>0);}
 
 function newGame(){
   N=settings.board;FR=GLIDE[settings.glide]||GLIDE.slick;const coords=layout();const np=settings.players;
   cells=coords.map(()=>({owner:null,count:0,isVoid:false,wtype:0}));
   units=[];
   for(let t=0;t<np;t++){const ang=Math.PI/2+2*Math.PI*t/np;const bx=boardCx+Math.cos(ang)*boardRad*0.8,by=boardCy+Math.sin(ang)*boardRad*0.8;
-    const used=[];for(let u=0;u<SQUAD.length;u++){let hx=nearestHex(bx+(u-1.5)*HEXR*1.45*Math.cos(ang+1.57),by+(u-1.5)*HEXR*1.45*Math.sin(ang+1.57));
-      let g=0;while((used.includes(hx)||units.some(z=>z.hex===hx))&&g++<40){const nb=adj[hx];hx=nb[(Math.random()*nb.length)|0];}
-      used.push(hx);units.push({team:t,type:SQUAD[u],hex:hx,alive:true});cells[hx].owner=t;cells[hx].count=2;}}
-  wallHexes=[];
+    const used=[];const occ=h=>units.some(z=>z.hex===h||z.hex2===h);
+    for(let u=0;u<SQUAD.length;u++){let hx=nearestHex(bx+(u-1.5)*HEXR*1.45*Math.cos(ang+1.57),by+(u-1.5)*HEXR*1.45*Math.sin(ang+1.57));
+      let g=0;while((used.includes(hx)||occ(hx))&&g++<40){const nb=adj[hx];hx=nb[(Math.random()*nb.length)|0];}
+      const unit={team:t,type:SQUAD[u],hex:hx,alive:true};
+      if(SQUAD[u]==='shield'){let h2=adj[hx].find(n=>!cells[n].isVoid&&!used.includes(n)&&!occ(n));if(h2==null)h2=adj[hx].find(n=>!cells[n].isVoid)||adj[hx][0];unit.hex2=h2;used.push(h2);cells[h2].owner=t;cells[h2].count=2;}
+      used.push(hx);units.push(unit);cells[hx].owner=t;cells[hx].count=2;}}
+  wallHexes=[];const occA=h=>units.some(u=>u.hex===h||u.hex2===h);
   // each squad starts behind a barrier (cover toward the centre)
   for(let t=0;t<np;t++){const us=units.filter(u=>u.team===t);let mx=0,my=0;us.forEach(u=>{mx+=centers[u.hex].x;my+=centers[u.hex].y;});mx/=us.length;my/=us.length;
     const dx=boardCx-mx,dy=boardCy-my,L=Math.hypot(dx,dy)||1;
     for(let s=-1;s<=1;s++){const px=mx+dx/L*HEXR*1.7+(-dy/L)*s*HEXR*1.5,py=my+dy/L*HEXR*1.7+(dx/L)*s*HEXR*1.5,h=nearestHex(px,py);
-      if(h>=0&&!cells[h].isVoid&&!units.some(u=>u.hex===h)&&!adj[h].some(n=>units.some(u=>u.hex===n))){const ty=(Math.random()*3)|0;cells[h].isVoid=true;cells[h].wtype=ty;wallHexes.push(h);}}}
+      if(h>=0&&!cells[h].isVoid&&!occA(h)&&!adj[h].some(n=>occA(n))){const ty=(Math.random()*3)|0;cells[h].isVoid=true;cells[h].wtype=ty;wallHexes.push(h);}}}
   let wt=0,want=wallHexes.length+settings.walls;
   while(wallHexes.length<want&&wt++<1500){const idx=(Math.random()*cells.length)|0,q=coords[idx][0],r=coords[idx][1];
     if(q===0&&r===0)continue;const midx=coords.findIndex(c=>c[0]===-q&&c[1]===-r);if(midx<0||midx===idx)continue;
-    if([idx,midx].some(x=>cells[x].isVoid||units.some(u=>u.hex===x)||adj[x].some(n=>units.some(u=>u.hex===n))))continue;
+    if([idx,midx].some(x=>cells[x].isVoid||occA(x)||adj[x].some(n=>occA(n))))continue;
     const ty=(Math.random()*3)|0;cells[idx].isVoid=true;cells[idx].wtype=ty;cells[midx].isVoid=true;cells[midx].wtype=ty;wallHexes.push(idx,midx);}
   S={players:np,current:0,ai:settings.seats.slice(0,np),ap:settings.actions,sel:null,moved:false,fired:new Set(),
-     over:false,winner:null,turns:0,cap:np*120,gen:(S?S.gen+1:1)};
+     over:false,winner:null,turns:0,cap:np*80,gen:(S?S.gen+1:1)};
   gen++;busy=false;down=null;pull=null;proj=[];fx=[];banner.classList.remove('show');
   beginTurn();
 }
@@ -160,11 +165,11 @@ function beginTurn(){
 }
 function refreshReach(){reachSet=S.sel!=null?unitReach(S.sel):new Set();}
 function unitReach(ui){const u=units[ui],out=new Set();
-  for(const k of adj[u.hex]){if(cells[k].isVoid)continue;const o=cells[k].owner;if(o!=null&&o!==u.team&&cells[k].count>0)continue;if(unitAt(k))continue;out.add(k);}
+  for(const k of adj[u.hex]){if(cells[k].isVoid)continue;if(u.hex2!=null&&k===u.hex2)continue;const o=cells[k].owner;if(o!=null&&o!==u.team&&cells[k].count>0)continue;const ua=unitAt(k);if(ua&&ua!==u)continue;out.add(k);}
   return out;}
 function statusTurn(){const u=S.sel!=null?units[S.sel]:null,mm=!S.moved&&anyMoveFor(S.current),shots=S.fired?S.fired.size:0;
   const lab=u?(u.type==='shield'?'Shield (blocker)':WEAP[u.type].label+(S.fired.has(S.sel)?' — fired':'')):'';
-  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+(mm?`<b>one move required.</b> `:``)+`shots ${shots}/2 · `+(u?`<b>${lab}</b>: ${u.type==='shield'?'tap a glowing hex to move (it blocks shots)':'drag to fire, tap a glowing hex to move'}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
+  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+(mm?`<b>one move required.</b> `:``)+`shots ${shots}/2 · `+(u?`<b>${lab}</b>: ${u.type==='shield'?'tap a glowing hex to crawl — costs 2 actions (it blocks shots)':'drag to fire, tap a glowing hex to move'}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
 function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){const col=COLORS[p].c,chip=document.createElement('div'),al=aliveUnits(p).length;
   chip.className='pchip'+(p===S.current&&!S.over?' cur':'')+(al===0?' dead':'');chip.style.color=col;chip.style.borderColor=col+'66';chip.style.background=col+'18';
   chip.style.boxShadow=(p===S.current&&!S.over)?`0 0 0 1.5px ${col},0 0 16px -4px ${col}`:'none';
@@ -198,15 +203,17 @@ function draw(){
     if(c._boom){ctx.strokeStyle='#fff';ctx.lineWidth=3;hexPath(ce.x,ce.y,HEXR-2);ctx.stroke();}
   }
   // units
-  for(const u of units){if(!u.alive)continue;const ce=centers[u.hex],col=COLORS[u.team].c,sel=S.sel!=null&&units[S.sel]===u&&!S.over;
-    ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(ce.x+1,ce.y+4,HEXR*0.42,HEXR*0.24,0,0,7);ctx.fill();
-    if(sel){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.globalAlpha=.6+.4*Math.sin(Date.now()/240);ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*0.66,0,7);ctx.stroke();ctx.globalAlpha=1;}
-    else if(!S.over&&isHuman(S.current)&&u.team!==S.current){ctx.strokeStyle='rgba(255,120,120,.5)';ctx.lineWidth=1.3;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*0.56,0,7);ctx.stroke();ctx.setLineDash([]);}
+  for(const u of units){if(!u.alive)continue;const col=COLORS[u.team].c,sel=S.sel!=null&&units[S.sel]===u&&!S.over,hs=unitHexes(u).map(h=>centers[h]);
+    for(const ce of hs){ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(ce.x+1,ce.y+4,HEXR*0.42,HEXR*0.24,0,0,7);ctx.fill();}
+    if(u.type==='shield'&&hs.length>1){ctx.strokeStyle=hexA(col,.85);ctx.lineWidth=HEXR*0.78;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(hs[0].x,hs[0].y);ctx.lineTo(hs[1].x,hs[1].y);ctx.stroke();ctx.lineCap='butt';}
+    for(const ce of hs){
+      if(sel){ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.globalAlpha=.6+.4*Math.sin(Date.now()/240);ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*0.66,0,7);ctx.stroke();ctx.globalAlpha=1;}
+      else if(!S.over&&isHuman(S.current)&&u.team!==S.current){ctx.strokeStyle='rgba(255,120,120,.5)';ctx.lineWidth=1.3;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*0.56,0,7);ctx.stroke();ctx.setLineDash([]);}}
     const fired=u.team===S.current&&S.fired&&S.fired.has(units.indexOf(u));
-    ctx.globalAlpha=fired?0.45:1;drawUnit(ce.x,ce.y,col,u.type);ctx.globalAlpha=1;
-    if(fired){ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='bold 11px ui-sans-serif';ctx.textAlign='center';ctx.fillText('✓',ce.x,ce.y-HEXR*0.5);ctx.textAlign='left';}}
+    ctx.globalAlpha=fired?0.45:1;for(const ce of hs)drawUnit(ce.x,ce.y,col,u.type);ctx.globalAlpha=1;
+    if(fired){const ce=hs[0];ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='bold 11px ui-sans-serif';ctx.textAlign='center';ctx.fillText('✓',ce.x,ce.y-HEXR*0.5);ctx.textAlign='left';}}
   // pull aim preview
-  if(pull&&!busy&&isHuman(S.current)&&!S.over&&S.sel!=null){const u=units[S.sel],ce=centers[u.hex],dx=ce.x-pull.x,dy=ce.y-pull.y,m=Math.min(Math.hypot(dx,dy),MAXPULL),dir=Math.atan2(dy,dx),power=clamp(m/MAXPULL,0.05,1),col=COLORS[u.team].c;
+  if(pull&&!busy&&isHuman(S.current)&&!S.over&&S.sel!=null&&units[S.sel].type!=='shield'){const u=units[S.sel],ce=centers[u.hex],dx=ce.x-pull.x,dy=ce.y-pull.y,m=Math.min(Math.hypot(dx,dy),MAXPULL),dir=Math.atan2(dy,dx),power=clamp(m/MAXPULL,0.05,1),col=COLORS[u.team].c;
     ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(pull.x,pull.y);ctx.stroke();ctx.setLineDash([]);
     const al=24+power*HEXR*2.6,ax=ce.x+Math.cos(dir)*al,ay=ce.y+Math.sin(dir)*al,w=WEAP[u.type];
     for(let s=0;s<w.n;s++){const a=dir+(s-(w.n-1)/2)*w.spread;ctx.strokeStyle=hexA(col,.85);ctx.lineWidth=s===((w.n-1)/2|0)?3:2;ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(ce.x+Math.cos(a)*al*w.powmul,ce.y+Math.sin(a)*al*w.powmul);ctx.stroke();}
@@ -230,7 +237,7 @@ function loop(){
         p.vx*=FR;p.vy*=FR;p.x+=p.vx;p.y+=p.vy;p.life=(p.life||0)+1;
         for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.84){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny,wt=cells[wi].wtype||0;p.x=wc.x+nx*HEXR*0.9;p.y=wc.y+ny*HEXR*0.9;
           if(wt===2){p.vx*=0.06;p.vy*=0.06;}else{const kk=wt===1?1.3:WALLK;p.vx=(p.vx-2*dot*nx)*kk;p.vy=(p.vy-2*dot*ny)*kk;if(wt===1){const sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}fx.push({x:p.x,y:p.y,t:Date.now()});}}break;}}
-        for(const u of units){if(u.alive&&u.type==='shield'){const wc=centers[u.hex];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.72){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;p.x=wc.x+nx*HEXR*0.72;p.y=wc.y+ny*HEXR*0.72;fx.push({x:p.x,y:p.y,t:Date.now()});break;}}}   // Shield = mobile wall
+        {let hit=false;for(const u of units){if(!u.alive||u.type!=='shield')continue;for(const sh of unitHexes(u)){const wc=centers[sh];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.72){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;p.x=wc.x+nx*HEXR*0.72;p.y=wc.y+ny*HEXR*0.72;fx.push({x:p.x,y:p.y,t:Date.now()});hit=true;break;}}if(hit)break;}}   // Shield = mobile wall (2 hexes)
         let over=0,bw=null;for(const w of boardWalls){const s=(p.x-boardCx)*w.nx+(p.y-boardCy)*w.ny-w.d;if(s>over){over=s;bw=w;}}
         if(bw){const dot=p.vx*bw.nx+p.vy*bw.ny;if(dot>0){p.vx=(p.vx-2*dot*bw.nx)*RIMB;p.vy=(p.vy-2*dot*bw.ny)*RIMB;const sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}fx.push({x:p.x,y:p.y,t:Date.now()});}p.x-=bw.nx*(over+0.5);p.y-=bw.ny*(over+0.5);}
         p.trail.push({x:p.x,y:p.y});if(p.trail.length>22)p.trail.shift();
@@ -274,27 +281,30 @@ function firePull(pp){const u=S.sel!=null?units[S.sel]:null;if(!u)return;
 function fireUnit(u,aim,power){busy=true;reachSet=new Set();S.fired.add(units.indexOf(u));const ce=centers[u.hex],w=WEAP[u.type];proj=[];
   for(let s=0;s<w.n;s++){const a=aim+(s-(w.n-1)/2)*w.spread+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul;
     proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false});}}
-function doMove(hex){const u=units[S.sel];u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;S.moved=true;afterAction();}
+function doMove(hex){const u=units[S.sel];
+  if(u.type==='shield'){if(S.ap<2){status.innerHTML=`<b>The Shield costs 2 actions to move.</b>`;return;}u.hex2=u.hex;u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;cells[u.hex2].owner=u.team;if(cells[u.hex2].count<1)cells[u.hex2].count=1;S.moved=true;afterAction(2);}
+  else{u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;S.moved=true;afterAction(1);}}
 async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;afterAction();}
 async function animateChain(myGen){let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
   ex.forEach(i=>cells[i]._boom=true);await delay(130);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);await delay(95);}}
 function checkKills(){
+  const adjU=(a,b)=>{for(const ha of unitHexes(a))for(const hb of unitHexes(b))if(adj[ha].includes(hb))return true;return false;};
   const threat=new Set();
-  units.forEach((u,i)=>{if(u.alive){const c=cells[u.hex];if(c.owner!=null&&c.owner!==u.team&&c.count>0)threat.add(i);}});
-  // cohesion: a captured unit survives if an adjacent ally is NOT also captured — connected units must all be surrounded to fall
+  units.forEach((u,i)=>{if(u.alive&&unitHexes(u).some(h=>{const c=cells[h];return c.owner!=null&&c.owner!==u.team&&c.count>0;}))threat.add(i);});
+  // cohesion: a captured unit survives if an adjacent ally is NOT also captured — connected units must all be surrounded to fall (2-hex shield counts on either hex)
   const dead=[];
   threat.forEach(i=>{const u=units[i];let saved=false;
-    units.forEach((u2,j)=>{if(j===i||!u2.alive||u2.team!==u.team)return;if(adj[u.hex].includes(u2.hex)&&!threat.has(j))saved=true;});
+    units.forEach((u2,j)=>{if(j===i||!u2.alive||u2.team!==u.team)return;if(adjU(u,u2)&&!threat.has(j))saved=true;});
     if(!saved)dead.push(i);});
   dead.forEach(i=>{units[i].alive=false;});
   const teams=[];for(let p=0;p<S.players;p++)if(teamAlive(p))teams.push(p);
   if(teams.length<=1){S.over=true;S.winner=teams[0]!=null?teams[0]:S.current;renderScore();renderAP();showBanner();return true;}
   return false;
 }
-function afterAction(){
+function afterAction(cost=1){
   busy=false;
   if(checkKills())return;
-  S.ap--;renderScore();renderAP();
+  S.ap-=cost;renderScore();renderAP();
   if(S.ap<=0){endTurn();return;}
   if(S.ai[S.current]){scheduleAI();}
   else{if(S.sel==null||!units[S.sel].alive){const mine=aliveUnits(S.current);S.sel=mine.length?units.indexOf(mine[0]):null;}refreshReach();statusTurn();}
@@ -306,21 +316,30 @@ function advance(){let g=0;do{S.current=(S.current+1)%S.players;g++;if(teamAlive
 function scheduleAI(){const myGen=gen;setTimeout(()=>{if(myGen!==gen||S.over||busy)return;aiAct();},420);}
 function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn();return;}
   // target the most isolated enemy unit (cohesion can't save it), then nearest
+  const adjU=(a,b)=>{for(const ha of unitHexes(a))for(const hb of unitHexes(b))if(adj[ha].includes(hb))return true;return false;};
+  const isThreat=u=>unitHexes(u).some(h=>{const c=cells[h];return c.owner!=null&&c.owner!==u.team&&c.count>0;});
   let et=null,eb=1e9;for(const u of units){if(!u.alive||u.team===me)continue;
-    let allies=0;for(const u2 of units){if(u2.alive&&u2.team===u.team&&u2!==u&&adj[u.hex].includes(u2.hex))allies++;}
-    let nd=1e9;for(const m of mine)nd=Math.min(nd,Math.hypot(centers[u.hex].x-centers[m.hex].x,centers[u.hex].y-centers[m.hex].y));
-    const sc=allies*1000+nd;if(sc<eb){eb=sc;et=u;}}
+    let safe=0;for(const u2 of units){if(u2.alive&&u2.team===u.team&&u2!==u&&adjU(u,u2)&&!isThreat(u2))safe++;}
+    let nd=1e9;for(const mm of mine)for(const mh of unitHexes(mm))for(const uh of unitHexes(u))nd=Math.min(nd,Math.hypot(centers[uh].x-centers[mh].x,centers[uh].y-centers[mh].y));
+    const sc=safe*1000+nd;if(sc<eb){eb=sc;et=u;}}
   // mandatory step first — advance the unit furthest from the enemy
-  if(!S.moved&&anyMoveFor(me)){let mu=null,md=-1;const goal=et?centers[et.hex]:{x:boardCx,y:boardCy};for(const u of mine){if(unitReach(units.indexOf(u)).size===0)continue;const d=Math.hypot(goal.x-centers[u.hex].x,goal.y-centers[u.hex].y);if(d>md){md=d;mu=u;}}
+  if(!S.moved&&anyMoveFor(me)){let mu=null,md=-1;const goal=et?centers[et.hex]:{x:boardCx,y:boardCy};for(const u of mine){if(u.type==='shield'||unitReach(units.indexOf(u)).size===0)continue;const d=Math.hypot(goal.x-centers[u.hex].x,goal.y-centers[u.hex].y);if(d>md){md=d;mu=u;}}
     if(mu){const rs=[...unitReach(units.indexOf(mu))];let best=rs[0],bb=1e9;for(const h of rs){const d=Math.hypot(centers[h].x-goal.x,centers[h].y-goal.y);if(d<bb){bb=d;best=h;}}S.sel=units.indexOf(mu);doMove(best);return;}}
   // fire — only fireable units: not a shield, not already fired, under the 2-shot cap
   const canFire=u=>u.type!=='shield'&&!S.fired.has(units.indexOf(u))&&S.fired.size<2;
   let bestU=null,bestTgt=-1,bestS=-1e9;
-  if(et)for(const u of mine){if(!canFire(u))continue;const w=WEAP[u.type];
-    for(const n of adj[et.hex]){if(cells[n].isVoid||unitAt(n))continue;const m=critMass(cells,adj,n),pd=postDeposit(n,me,w.val);let s;if(pd.owner===me&&pd.count>=m)s=120+pd.count;else if(pd.owner===me)s=pd.count-m;else s=-15-cells[n].count*0.4;s-=Math.hypot(centers[n].x-centers[u.hex].x,centers[n].y-centers[u.hex].y)*0.02;if(s>bestS){bestS=s;bestU=u;bestTgt=n;}}}
+  if(et){const ring=new Set();for(const th of unitHexes(et))for(const n of adj[th])ring.add(n);
+    const ownedRing=[...ring].filter(n=>!cells[n].isVoid&&cells[n].owner===me&&cells[n].count>0).length;
+    for(const u of mine){if(!canFire(u))continue;const w=WEAP[u.type];
+    for(const n of ring){if(cells[n].isVoid||unitAt(n))continue;const m=critMass(cells,adj,n),pd=postDeposit(n,me,w.val);let s;
+      if(pd.owner===me&&pd.count>=m)s=120+pd.count;          // detonation on the ring
+      else if(pd.owner===me)s=14+pd.count+ownedRing*9;       // capture a hex hugging the target -> pays off as the surround closes
+      else s=-12-cells[n].count*0.4;                          // chip enemy armour toward a flip
+      s-=Math.hypot(centers[n].x-centers[u.hex].x,centers[n].y-centers[u.hex].y)*0.02;
+      if(s>bestS){bestS=s;bestU=u;bestTgt=n;}}}}
   if(bestU&&bestS>0){const ce=centers[bestU.hex],T=centers[bestTgt],ddx=T.x-ce.x,ddy=T.y-ce.y,d=Math.hypot(ddx,ddy),aim=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.16,P=clamp((d*(1-FR)-2)/18/WEAP[bestU.type].powmul+(Math.random()-.5)*0.08,0.06,1);S.sel=units.indexOf(bestU);fireUnit(bestU,aim,P);return;}
   // else advance toward the enemy
-  if(et&&anyMoveFor(me)){let mu=null,md=-1;for(const u of mine){if(unitReach(units.indexOf(u)).size===0)continue;const d=Math.hypot(centers[et.hex].x-centers[u.hex].x,centers[et.hex].y-centers[u.hex].y);if(d>md){md=d;mu=u;}}
+  if(et&&anyMoveFor(me)){let mu=null,md=-1;for(const u of mine){if(u.type==='shield'||unitReach(units.indexOf(u)).size===0)continue;const d=Math.hypot(centers[et.hex].x-centers[u.hex].x,centers[et.hex].y-centers[u.hex].y);if(d>md){md=d;mu=u;}}
     if(mu){const rs=[...unitReach(units.indexOf(mu))];let best=rs[0],bb=1e9;for(const h of rs){const d=Math.hypot(centers[h].x-centers[et.hex].x,centers[h].y-centers[et.hex].y);if(d<bb){bb=d;best=h;}}S.sel=units.indexOf(mu);doMove(best);return;}}
   // else a fireable unit takes a shot toward the enemy
   for(const u of mine){if(canFire(u)){const ce=centers[u.hex],T=et?centers[et.hex]:{x:boardCx,y:boardCy},aim=Math.atan2(T.y-ce.y,T.x-ce.x)+(Math.random()-.5)*0.2;S.sel=units.indexOf(u);fireUnit(u,aim,0.6);return;}}
