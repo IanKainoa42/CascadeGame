@@ -41,7 +41,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>CASCADE · PUCK</h1><span class="tag">air hockey puck · bank off walls &amp; your own pucks · sling the spin</span></header>
+  <header class="top"><h1>CASCADE · PUCK</h1><span class="tag">5-beat golf swing · air-hockey puck · billiards caroms</span></header>
   <div class="controls">
     <div class="group"><label>Players</label><div class="seg" data-group="players"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Board</label><div class="seg" data-group="board"><button data-v="3">S</button><button data-v="4">M</button><button data-v="5">L</button></div></div>
@@ -66,13 +66,13 @@
     <summary>How to play</summary>
     <ul>
       <li><b>You command a launcher</b> (the crown in your color). Each turn you get <b>Action points</b> — spend each on <b>one throw</b> or <b>one single step</b>. Mix them, but <b>at least one must be a step</b>.</li>
-      <li><b>Throwing is two taps.</b> Press <span class="k">Aim &amp; throw</span>, then tap twice: <b>1) power</b> (the bar sweeps), <b>2) release</b> as the puck whirls on a string — it <b>slings off sideways</b> (the pink arrow), so time the spin. The puck flies <b>straight</b>.</li>
+      <li><b>The shot is a 5-beat golf swing.</b> Press <span class="k">Aim &amp; throw</span>, then tap five sweeping gauges: <b>1) Aim</b> (spinning arrow → direction), <b>2) Power</b> (backswing), <b>3) Tempo</b> (trims power), <b>4) Pivot</b> (trims aim), <b>5) Release</b> (final fine-tune, then fires). The big arrow shows your <b>live aim + power</b>, so a mistake early can be <b>corrected later</b> — over- or under-compensate on the trims. The puck then flies straight.</li>
       <li><b>It's billiards on an air-hockey table.</b> The puck glides straight, banks off walls, and <b>coasts to a stop</b> — where it stops is where it lands. <b>Every settled shot leaves a puck</b>, and new shots <b>carom off those pucks</b> — bank trick-shots off your own pucks (the rim too).</li>
       <li><b>The rim kicks it faster.</b> Banking off the hexagon's outer edge walls <b>speeds the puck up</b> (watch for the spark), so <b>long shots want a bank</b>. Interior stone walls just bleed speed — go around them.</li>
       <li><b>It lands a crater.</b> Where it stops it paints orbs — full punch at the center, light splash around — <b>bigger the harder you threw it</b>. <b>Your own color builds 2×; enemy hits chip at half.</b></li>
       <li><b>You must move one hex every turn</b> — trap a crown with no open step and that's <b>checkmate</b>. A puck that stops on a crown <b>shoves it</b> one hex (never kills it). <b>Only a blast kills a crown</b> — build a hex next to it until it bursts in. <b>Detonate on your OWN crown to heal +1.</b> Last launcher (or last not checkmated) wins.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v8.1 — straight air-hockey puck + billiards (carom off your settled pucks), no curve, sling release, rim bank-boost, crater impact, sticky ground, self-heal.</p>
+    <p style="color:#8e9ab8;font-size:12px">v8.2 — 5-beat golf-swing shot (Aim · Power · Tempo · Pivot · Release) with live correction, straight air-hockey puck + billiards caroms, sticky ground, self-heal.</p>
   </details>
   <footer>Tilt the curve, sling it, bank it home.</footer>
 </div>
@@ -122,9 +122,8 @@ let S=null,kings=[],wallHexes=[],proj=[],fx=[],stones=[],down=null,downmoved=fal
 const isHuman=t=>t===0||(S&&!S.ai[t]);
 const now=()=>performance.now();
 function tri(t,period){const x=((t/period)%1+1)%1;return x<0.5?x*2:2-x*2;}
-function curTilt(){return tri(now(),1150)*2-1;}     // -1 (curve left) .. +1 (curve right)
-function curPower(){return tri(now(),820);}
-function curSpin(){return (now()*0.0042)%(2*Math.PI);}
+function swBar(period){return tri(now(),period);}   // 0..1 sweeping gauge
+function swAim(){return (now()*0.003)%(2*Math.PI);}  // spinning aim arrow
 
 function newGame(){
   N=settings.board;const coords=layout();const np=settings.players;
@@ -149,7 +148,7 @@ function beginTurn(){
   else{reachSet=kingReach(S.current);statusTurn();}
 }
 function statusTurn(){
-  if(S.fire){const st=S.fire.stage;status.innerHTML=st==='power'?`<b>Tap to set the POWER.</b> (Straight shot — bank off walls &amp; your pucks.)`:`<b>Tap to RELEASE</b> — it slings off <b>sideways</b> (pink arrow). Time the spin!`;return;}
+  if(S.fire){const L=['Tap to <b>AIM</b> — the arrow is spinning','Tap for <b>POWER</b> — the backswing','Tap for <b>TEMPO</b> — trims power (fix a weak backswing here)','Tap for <b>PIVOT</b> — trims aim (fix your aim here)','<b>RELEASE!</b> — final fine-tune, then it fires'];status.innerHTML=`<b>Swing ${S.fire.stage+1}/5:</b> ${L[S.fire.stage]} <span style="color:#8e9ab8">(the arrow shows your aim &amp; power)</span>`;return;}
   status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+(!S.moved?`you <b>must step one hex</b> (tap a glowing hex). `:``)+`<b>Aim &amp; throw</b> to shoot. <b>${S.ap}</b> left.`;}
 function canThrow(){return S.moved||S.ap>1;}
 function kingReach(me){const start=kings[me].hex,out=new Set();
@@ -206,16 +205,21 @@ function draw(){
     ctx.strokeStyle=hexA(col,.95);ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(ox,oy,11,0,7);ctx.stroke();}
   for(let i=fx.length-1;i>=0;i--){const f=fx[i],age=Date.now()-f.t;if(age>320){fx.splice(i,1);continue;}const a=1-age/320,r=4+age*0.07;ctx.strokeStyle=`rgba(190,225,255,${a*0.85})`;ctx.lineWidth=2.6*a+0.4;ctx.beginPath();ctx.arc(f.x,f.y,r,0,7);ctx.stroke();}
 }
-function drawAimUI(){const ce=centers[kings[S.current].hex],col=COLORS[S.current].c,st=S.fire.stage;
-  if(st==='power'||(st==='spin'&&S.fire.P!=null)){const P=st==='power'?curPower():S.fire.P;
-    ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*1.18,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
-    ctx.strokeStyle=st==='power'?'#ffd27a':'rgba(255,210,122,.6)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*1.18,Math.PI*0.15,Math.PI*0.15+P*Math.PI*0.7);ctx.stroke();}
-  if(st==='spin'){const th=curSpin(),R=HEXR*1.25,bx=ce.x+Math.cos(th)*R,by=ce.y+Math.sin(th)*R,tx=Math.cos(th+Math.PI/2),ty=Math.sin(th+Math.PI/2);
-    ctx.strokeStyle='rgba(255,155,176,.30)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(ce.x,ce.y,R,0,7);ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(bx,by);ctx.stroke();
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx,by,5,0,7);ctx.fill();
-    ctx.strokeStyle='#ff9bb0';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+tx*30,by+ty*30);ctx.stroke();
-    ctx.fillStyle='#ff9bb0';ctx.beginPath();ctx.moveTo(bx+tx*30,by+ty*30);ctx.lineTo(bx+tx*20-ty*6,by+ty*20+tx*6);ctx.lineTo(bx+tx*20+ty*6,by+ty*20-tx*6);ctx.closePath();ctx.fill();}
+function drawAimUI(){const ce=centers[kings[S.current].hex],col=COLORS[S.current].c,f=S.fire,st=f.stage;
+  const aimBase=f.aim!=null?f.aim:swAim();
+  const powerBase=f.power!=null?f.power:(st>=1?swBar(820):0.5);
+  const tempoTrim=f.tempo!=null?(f.tempo-0.5)*0.7:0;
+  const pivotTrim=f.pivot!=null?(f.pivot-0.5)*1.1:0;
+  const aimNow=aimBase+pivotTrim,powNow=clamp(powerBase+tempoTrim,0.05,1),len=22+powNow*HEXR*2.7;
+  ctx.strokeStyle=hexA(col,.9);ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(ce.x+Math.cos(aimNow)*len,ce.y+Math.sin(aimNow)*len);ctx.stroke();
+  const ax=ce.x+Math.cos(aimNow)*len,ay=ce.y+Math.sin(aimNow)*len;ctx.fillStyle=hexA(col,.9);ctx.beginPath();ctx.moveTo(ax+Math.cos(aimNow)*9,ay+Math.sin(aimNow)*9);ctx.lineTo(ax+Math.cos(aimNow+2.5)*8,ay+Math.sin(aimNow+2.5)*8);ctx.lineTo(ax+Math.cos(aimNow-2.5)*8,ay+Math.sin(aimNow-2.5)*8);ctx.closePath();ctx.fill();
+  const bx=cx-130,by=40,bw=260;
+  if(st===0){ctx.strokeStyle='rgba(255,210,122,.5)';ctx.lineWidth=1.5;ctx.setLineDash([4,5]);ctx.beginPath();ctx.arc(ce.x,ce.y,len,0,7);ctx.stroke();ctx.setLineDash([]);}
+  else{let v,center=false,bc='#ffd27a';if(st===1){v=swBar(820);}else if(st===2){v=swBar(680);center=true;}else if(st===3){v=swBar(680);center=true;bc='#7CFFb0';}else{v=swBar(520);center=true;bc='#ff9bb0';}
+    ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(bx,by,bw,9);
+    if(center){ctx.fillStyle='rgba(255,255,255,.55)';ctx.fillRect(cx-1,by-4,2,17);}
+    ctx.fillStyle=bc;ctx.fillRect(bx+v*bw-3,by-4,6,17);
+    const names=['','POWER','TEMPO','PIVOT','RELEASE'];ctx.fillStyle='rgba(230,237,249,.8)';ctx.font='11px ui-sans-serif';ctx.textAlign='center';ctx.fillText(names[st],cx,by-8);ctx.textAlign='left';}
 }
 function drawCrown(x,y,col){const s=Math.max(0.8,HEXR/30);ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle=col;ctx.strokeStyle='#06141a';ctx.lineWidth=1.5;ctx.beginPath();
   ctx.moveTo(-9,6);ctx.lineTo(-9,-3);ctx.lineTo(-4,1);ctx.lineTo(0,-6);ctx.lineTo(4,1);ctx.lineTo(9,-3);ctx.lineTo(9,6);ctx.closePath();ctx.fill();ctx.stroke();
@@ -261,14 +265,17 @@ cv.addEventListener('pointerup',e=>{if(!down){return;}const up=xy(e);const tap=!
 document.getElementById('aim').addEventListener('click',()=>{if(!S||S.over||busy||!isHuman(S.current))return;
   if(S.fire){S.fire=null;reachSet=kingReach(S.current);statusTurn();return;}
   if(!canThrow()){status.innerHTML=`<b>Move first.</b> Your last action must be a step — tap a glowing hex.`;return;}
-  S.fire={stage:'power',P:null};reachSet=new Set();statusTurn();});
+  S.fire={stage:0,aim:null,power:null,tempo:null,pivot:null};reachSet=new Set();statusTurn();});
 document.getElementById('pass').addEventListener('click',()=>{if(!S||S.over||busy||!isHuman(S.current))return;
   if(S.fire){S.fire=null;reachSet=kingReach(S.current);}
   if(!S.moved){status.innerHTML=`<b>You must step one hex before ending your turn.</b> Tap a glowing hex.`;return;}
   endTurn();});
 function advanceFire(){const f=S.fire;
-  if(f.stage==='power'){f.P=curPower();f.stage='spin';statusTurn();}
-  else{const th=curSpin();const P=f.P;S.fire=null;launchPuck(S.current,P,th+Math.PI/2);}
+  if(f.stage===0){f.aim=swAim();f.stage=1;statusTurn();}
+  else if(f.stage===1){f.power=swBar(820);f.stage=2;statusTurn();}
+  else if(f.stage===2){f.tempo=swBar(680);f.stage=3;statusTurn();}
+  else if(f.stage===3){f.pivot=swBar(680);f.stage=4;statusTurn();}
+  else{const rel=swBar(520);const aim=f.aim+(f.pivot-0.5)*1.1+(rel-0.5)*0.5;const power=clamp(f.power+(f.tempo-0.5)*0.7+(rel-0.5)*0.5,0.05,1);S.fire=null;launchPuck(S.current,power,aim);}
 }
 function launchPuck(me,P,theta){busy=true;reachSet=new Set();const k=centers[kings[me].hex];
   const Sp=2+P*18;
