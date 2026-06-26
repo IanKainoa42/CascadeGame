@@ -70,10 +70,11 @@
       <li><b>Firing is three taps.</b> Press <span class="k">Aim &amp; fire</span>, then tap the board three times: <b>1) lock the angle</b> (the gauge sweeps low→high — steeper arcs higher), <b>2) lock the power</b> (the bar sweeps), <b>3) release</b> while the <b>direction spinner</b> whirls around your crown. It fires whichever way it's pointing the instant you tap — so timing is everything.</li>
       <li><b>It bounces like a marble.</b> The shot arcs up and bounces along, banking off walls and the outer rim — nothing leaves the map. Where it finally settles is where it lands. It's a bit like mini-golf: read the caroms.</li>
       <li><b>Height clears walls.</b> A high, steep arc sails <b>over</b> a stone wall; a low, flat shot <b>bounces off</b> it. <span class="k">Wall ht</span> sets how tall the walls are. So pick your angle for the obstacle.</li>
+      <li><b>Your ground is sticky.</b> A shot on <b>your own color builds it 2×</b>; an enemy shot on your hex only <b>chips it at half that rate</b> and has to grind it to nothing before it flips. Territory near your crown becomes a fortress — but fortifying costs shots you're not throwing at them.</li>
       <li><b>You must move one hex every turn.</b> Trap an enemy crown with <b>no open hex to step to and that's checkmate</b> — they're out. A shot that lands on a crown <b>shoves it</b> one hex (never kills it). Herd them into a trap.</li>
       <li><b>Only a blast takes a crown.</b> Build a hex <i>next to</i> a crown until it overloads and <b>bursts into it</b>. <b>King HP</b> = blasts to kill. <b>Detonate a blast on your OWN crown and you heal +1 life</b> — so cascading into yourself is a repair move. Last launcher (or last not checkmated) wins.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v7 — 3-tap timing fire (angle/power/spin), bouncing-marble physics, height-clears-walls, self-blast heals. Open question: should a shot also blow up where it lands, or only build orbs? Tell me.</p>
+    <p style="color:#8e9ab8;font-size:12px">v7.1 — 3-tap timing fire, bouncing-marble physics, height-clears-walls, self-blast heals, and sticky ground (own 2× / enemy ½). Open question: should a shot also blow up where it lands, or only build orbs? Tell me.</p>
   </details>
   <footer>Angle, power, release — then watch it carom home.</footer>
 </div>
@@ -112,6 +113,12 @@ function layout(){
 function nearestHex(x,y){let bi=-1,bd=1e9;for(let i=0;i<centers.length;i++){if(cells[i].isVoid)continue;const d=(centers[i].x-x)**2+(centers[i].y-y)**2;if(d<bd){bd=d;bi=i;}}return bi;}
 function nearestHexWithin(x,y,maxD){const i=nearestHex(x,y);if(i<0)return -1;return Math.hypot(centers[i].x-x,centers[i].y-y)<=maxD?i:-1;}
 function wallH(){return [0,12,20,28][settings.wallht]||20;}
+// a shot on YOUR color builds it 2x; on an enemy hex it only chips at half that rate (flips when broken); empty = claim
+function depositShot(hex,owner,V){const c=cells[hex];if(c.isVoid||V<=0)return;
+  if(c.owner==null||c.count<=0){c.owner=owner;c.count+=V;}
+  else if(c.owner===owner){c.count+=2*V;}
+  else{c.count-=V;if(c.count<=0){const over=-c.count;c.owner=owner;c.count=Math.max(1,over);}}}
+function postDeposit(n,me,V){const c=cells[n];if(c.owner==null||c.count<=0)return{owner:me,count:V};if(c.owner===me)return{owner:me,count:c.count+2*V};const nc=c.count-V;return nc<=0?{owner:me,count:Math.max(1,-nc)}:{owner:c.owner,count:nc};}
 
 let settings={players:2,board:4,actions:2,value:2,walls:4,kingHP:2,wallht:2,seats:[false,true,false,false]};
 let S=null,kings=[],wallHexes=[],proj=[],down=null,downmoved=false,reachSet=new Set(),busy=false,gen=0;
@@ -225,8 +232,8 @@ function loop(){
       const settled=proj.filter(p=>p.done);
       for(const p of settled){const hi=nearestHexWithin(p.x,p.y,HEXR*0.95);if(hi<0||cells[hi].isVoid)continue;
         const kp=kings.findIndex((k,j)=>S.alive[j]&&k.hex===hi);
-        if(kp>=0){if(kp!==p.team){if(shoveKing(kp,hi,p))landEnergy(cells,hi,p.team,p.e);}flash(hi);continue;}
-        landEnergy(cells,hi,p.team,p.e);flash(hi);}
+        if(kp>=0){if(kp!==p.team){if(shoveKing(kp,hi,p))depositShot(hi,p.team,p.e);}flash(hi);continue;}
+        depositShot(hi,p.team,p.e);flash(hi);}
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
     }
@@ -311,9 +318,11 @@ function aiAct(){const me=S.current,V=Math.max(1,settings.value|0),mc=centers[ki
     doMove(best);return;}
   let tgt=-1,bestS=-1e9;
   if(kp>=0){const h=kings[kp].hex;for(const n of adj[h]){if(cells[n].isVoid)continue;if(kings.some((k,p2)=>S.alive[p2]&&k.hex===n))continue;
-    const c=cells[n],m=critMass(cells,adj,n),after=c.count+V;let s=(after-m)+c.count*0.4;if(after>=m)s+=60;if(c.owner!=null&&c.owner!==me)s+=4;if(s>bestS){bestS=s;tgt=n;}}}
+    const m=critMass(cells,adj,n),pd=postDeposit(n,me,V);let s;
+    if(pd.owner===me&&pd.count>=m)s=100+pd.count;else if(pd.owner===me)s=pd.count-m;else s=-20-cells[n].count*0.5;
+    if(s>bestS){bestS=s;tgt=n;}}}
   if(tgt<0){for(let i=0;i<cells.length;i++){const c=cells[i];if(c.isVoid)continue;if(kings.some((k,p2)=>S.alive[p2]&&k.hex===i))continue;
-    const m=critMass(cells,adj,i),after=c.count+V;let s;if(after>=m){s=100+(c.owner!=null&&c.owner!==me?20+c.count:c.count);}else{s=after-m+(c.owner===me?0:-2);}if(s>bestS){bestS=s;tgt=i;}}}
+    const m=critMass(cells,adj,i),pd=postDeposit(i,me,V);let s;if(pd.owner===me&&pd.count>=m)s=80+pd.count;else if(pd.owner===me)s=pd.count-m;else s=-12;if(s>bestS){bestS=s;tgt=i;}}}
   if(tgt<0)tgt=(Math.random()*cells.length)|0;
   const T=centers[tgt],ddx=T.x-mc.x,ddy=T.y-mc.y,d=Math.hypot(ddx,ddy),theta=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.3;
   const E=(34+Math.random()*30)*Math.PI/180;                   // pick an arc
