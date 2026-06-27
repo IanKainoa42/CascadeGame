@@ -373,7 +373,12 @@ async function animateChain(myGen){replayFrames=[snapCells()];let g=0;while(g++<
 function checkKills(){
   const adjU=(a,b)=>{for(const ha of unitHexes(a))for(const hb of unitHexes(b))if(adj[ha].includes(hb))return true;return false;};
   const threat=new Set();
-  units.forEach((u,i)=>{if(u.alive&&unitHexes(u).some(h=>{const c=cells[h];return c.owner!=null&&allyOf(c.owner)!==allyOf(u.team)&&c.count>0;}))threat.add(i);});
+  const enemyCell=(h,team)=>{const c=cells[h];return c.owner!=null&&allyOf(c.owner)!==allyOf(team)&&c.count>0;};
+  units.forEach((u,i)=>{if(!u.alive)return;const hexes=unitHexes(u);
+    const captured=hexes.some(h=>enemyCell(h,u.team));
+    // hemmed: every OPEN (non-wall) neighbour is enemy-held — walls/columns count as a sealed side, so "surrounded except a wall" = surrounded
+    let openN=0,enemyN=0;for(const h of hexes)for(const k of adj[h]){if(hexes.includes(k)||cells[k].isVoid)continue;openN++;if(enemyCell(k,u.team))enemyN++;}
+    if(captured||(openN>0&&enemyN===openN))threat.add(i);});
   // cohesion: a captured unit (incl. a Shield) survives if an adjacent ally is NOT also captured — the whole connected structure must be surrounded at once to fall
   const dead=[];
   threat.forEach(i=>{const u=units[i];let saved=false;
