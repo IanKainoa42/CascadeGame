@@ -67,7 +67,8 @@
       <li><b>Tap a unit to select it</b> (it lights up). Then <b>drag back from it and release</b> to fire its weapon, or <b>tap a glowing hex</b> to step it there.</li>
       <li><b>Each weapon hits differently:</b> <b>Sniper</b> = one bolt, no splash, drops a heavy <b>5</b> on the hex it lands. <b>Shotgun</b> = a spray of <b>3</b> light pucks. <b>Burst</b> = <b>2</b> pucks with a bit more splash. (Tuned so a kill takes a few turns of setup, not one shot.)</li>
       <li><b>Pucks glide like air hockey</b>, bank off walls and the rim, and where each stops it <b>paints orbs</b> (your color builds 2×, enemy ground chips at half). A hex at full brightness <b>overloads</b> and <b>bursts</b> into its neighbors — chains ripple out.</li>
-      <li><b>Barriers vary:</b> <b style="color:#7fe0a8">rubber</b> caroms hot, <b style="color:#d8b98a">mud</b> kills momentum, <b style="color:#9fb0cf">stone</b> deflects. The rim <b>speeds you up</b> — long shots want a bank.</li>
+      <li><b>Barriers vary:</b> <b style="color:#7fe0a8">rubber</b> caroms hot, <b style="color:#d8b98a">mud</b> is a drag patch you shoot <i>through</i> (slower + weaker), <b style="color:#9fb0cf">stone</b> deflects, and <b style="color:#b9deff">insulator</b> (icy) <b>contains chain reactions</b> — set up near it to keep blasts from spreading. The rim <b>speeds you up</b> — long shots want a bank.</li>
+      <li><b>Sinkholes:</b> every hex that <b>bursts drops a level</b> — pits <b>funnel</b> pucks in and the deepest ones <b>swallow</b> them (and block units). A <b style="color:#ffea96">✸ golden flash</b> marks where each chain <b>ignites</b>. Take the fortified <b>center bunker</b> and grab the <b>⚑ flag</b> to your <b>HOME</b> to win.</li>
       <li><b>Kill by explosion only.</b> Build a chain that <b>bursts onto an enemy unit's hex</b> to take it out — a stray puck won't do it. <b>Wipe the enemy squad to win.</b></li>
       <li><b>Stick together — cohesion.</b> A unit caught in a blast <b>survives if a friendly unit is right beside it</b> and not also hit; to kill connected units you must <b>surround the whole clump at once</b>. Every squad also <b>starts behind a barrier</b>, so you'll bank a shot or maneuver to get an angle. Staying tight (and behind your Shield) is real defense.</li>
     </ul>
@@ -96,11 +97,11 @@ let N=6, HEXR=30;
 function genCoords(n){const a=[];for(let q=-n;q<=n;q++)for(let r=-n;r<=n;r++)if(Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=n)a.push([q,r]);return a;}
 function buildAdj(coords){const key=(q,r)=>q+','+r,idx=new Map();coords.forEach((c,i)=>idx.set(key(c[0],c[1]),i));
   return coords.map(([q,r])=>{const o=[];for(const[dq,dr]of DIRS){const j=idx.get(key(q+dq,r+dr));if(j!==undefined)o.push(j);}return o;});}
-function critMass(cells,adj,i){let n=0;for(const k of adj[i])if(!cells[k].isVoid)n++;return Math.max(1,n);}
+function critMass(cells,adj,i){let n=0;for(const k of adj[i])if(!cells[k].isVoid||cells[k].wtype===3)n++;return Math.max(1,n);}   // insulator(wt3) neighbours count -> they raise the bar and contain reactions
 function findExploding(cells,adj){const e=[];for(let i=0;i<cells.length;i++){const x=cells[i];if(!x.isVoid&&x.count>=critMass(cells,adj,i))e.push(i);}return e;}
 function distinctOwners(cells){const s=new Set();for(const x of cells)if(x.count>0&&x.owner!=null)s.add(x.owner);return s;}
 function applyWave(cells,adj,ex){const inc=new Map();
-  for(const i of ex){const cell=cells[i],cm=critMass(cells,adj,i),owner=cell.owner;cell.count-=cm;if(cell.count<=0){cell.count=0;cell.owner=null;}
+  for(const i of ex){const cell=cells[i],cm=critMass(cells,adj,i),owner=cell.owner;cell.count-=cm;cell.depth=Math.min(5,(cell.depth||0)+1);if(cell.count<=0){cell.count=0;cell.owner=null;}
     for(const k of adj[i]){if(cells[k].isVoid)continue;let m=inc.get(k);if(!m){m={add:0,owner};inc.set(k,m);}m.add++;m.owner=owner;}}
   for(const [k,m] of inc){const cell=cells[k];if(cell.isVoid)continue;cell.count+=m.add;cell.owner=m.owner;}}
 function resolvePure(cells,adj){let ch=0,g=0;while(g++<100000){if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;ch+=ex.length;applyWave(cells,adj,ex);}return ch;}
@@ -127,7 +128,7 @@ function postDeposit(n,me,V){const c=cells[n];if(c.owner==null||c.count<=0)retur
 
 let settings={players:2,board:6,actions:3,walls:10,glide:'slick',clock:'normal',seats:[false,true,false,false]};
 let S=null,units=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,pull=null,pullStart=0,reachSet=new Set(),busy=false,gen=0;
-let flag=null,spent=[],homes=[],orbs=[],coordsG=[];
+let flag=null,spent=[],homes=[],orbs=[],coordsG=[],ignite=[];
 let replayFrames=[],replaying=false,replayLast=0,volleyId=0;
 const isHuman=t=>t===0||(S&&!S.ai[t]);
 function aliveUnits(team){return units.filter(u=>u.team===team&&u.alive);}
@@ -139,7 +140,7 @@ function anyMoveFor(team){return aliveUnits(team).some(u=>(S?S.ap>=moveCost(u):t
 
 function newGame(){
   N=settings.board;FR=GLIDE[settings.glide]||GLIDE.slick;const coords=layout();coordsG=coords;const np=settings.players;
-  cells=coords.map(()=>({owner:null,count:0,isVoid:false,wtype:0}));
+  cells=coords.map(()=>({owner:null,count:0,isVoid:false,wtype:0,depth:0}));
   units=[];
   for(let t=0;t<np;t++){const ang=Math.PI/2+2*Math.PI*t/np;const bx=boardCx+Math.cos(ang)*boardRad*0.8,by=boardCy+Math.sin(ang)*boardRad*0.8;
     const used=[];const occ=h=>units.some(z=>z.hex===h||z.hex2===h);
@@ -154,12 +155,12 @@ function newGame(){
     homes[t]=nearestHex(mx,my);
     const dx=boardCx-mx,dy=boardCy-my,L=Math.hypot(dx,dy)||1;
     for(let s=-1;s<=1;s++){const px=mx+dx/L*HEXR*1.7+(-dy/L)*s*HEXR*1.5,py=my+dy/L*HEXR*1.7+(dx/L)*s*HEXR*1.5,h=nearestHex(px,py);
-      if(h>=0&&!cells[h].isVoid&&!occA(h)&&!adj[h].some(n=>occA(n))){const ty=(Math.random()*3)|0;cells[h].isVoid=true;cells[h].wtype=ty;wallHexes.push(h);}}}
+      if(h>=0&&!cells[h].isVoid&&!occA(h)&&!adj[h].some(n=>occA(n))){const ty=Math.random()<0.2?3:(Math.random()*3)|0;cells[h].isVoid=true;cells[h].wtype=ty;wallHexes.push(h);}}}
   let wt=0,want=wallHexes.length+settings.walls;
   while(wallHexes.length<want&&wt++<1500){const idx=(Math.random()*cells.length)|0,q=coords[idx][0],r=coords[idx][1];
     if(q===0&&r===0)continue;const midx=coords.findIndex(c=>c[0]===-q&&c[1]===-r);if(midx<0||midx===idx)continue;
     if([idx,midx].some(x=>cells[x].isVoid||occA(x)||adj[x].some(n=>occA(n))))continue;
-    const ty=(Math.random()*3)|0;cells[idx].isVoid=true;cells[idx].wtype=ty;cells[midx].isVoid=true;cells[midx].wtype=ty;wallHexes.push(idx,midx);}
+    const ty=Math.random()<0.2?3:(Math.random()*3)|0;cells[idx].isVoid=true;cells[idx].wtype=ty;cells[midx].isVoid=true;cells[midx].wtype=ty;wallHexes.push(idx,midx);}
   // central bunker: ring of stone around the flag pocket, with gap chokepoints to enter
   {const ring=[];for(let i=0;i<cells.length;i++){const q=coords[i][0],r=coords[i][1],dist=(Math.abs(q)+Math.abs(r)+Math.abs(q+r))/2;if(dist===2)ring.push(i);}
    ring.sort((a,b)=>Math.atan2(centers[a].y-boardCy,centers[a].x-boardCx)-Math.atan2(centers[b].y-boardCy,centers[b].x-boardCx));
@@ -167,7 +168,7 @@ function newGame(){
   S={players:np,current:0,ai:settings.seats.slice(0,np),ap:settings.actions,sel:null,moved:false,fired:new Set(),
      over:false,winner:null,turns:0,cap:np*80,gen:(S?S.gen+1:1)};
   const _ci=coords.findIndex(c=>c[0]===0&&c[1]===0);flag={hex:_ci>=0?_ci:0,carrier:null,captured:false};
-  gen++;busy=false;down=null;pull=null;proj=[];fx=[];orbs=[];replayFrames=[];replaying=false;banner.classList.remove('show');
+  gen++;busy=false;down=null;pull=null;proj=[];fx=[];orbs=[];ignite=[];replayFrames=[];replaying=false;banner.classList.remove('show');
   beginTurn();
 }
 function beginTurn(){
@@ -178,9 +179,9 @@ function beginTurn(){
 function refreshReach(){reachSet=S.sel!=null?unitReach(S.sel):new Set();}
 function hexBeyond(from,through){if(!coordsG.length)return -1;const dq=coordsG[through][0]-coordsG[from][0],dr=coordsG[through][1]-coordsG[from][1],q=coordsG[through][0]+dq,r=coordsG[through][1]+dr;return coordsG.findIndex(c=>c[0]===q&&c[1]===r);}
 function unitReach(ui){const u=units[ui],out=new Set(),shield=u.type==='shield';
-  for(const k of adj[u.hex]){if(cells[k].isVoid)continue;if(u.hex2!=null&&k===u.hex2)continue;
+  for(const k of adj[u.hex]){if(cells[k].isVoid)continue;if(cells[k].depth>=4)continue;if(u.hex2!=null&&k===u.hex2)continue;   // only the very deepest pit is impassable
     const ua=unitAt(k);
-    if(shield&&ua&&ua!==u&&ua.team!==u.team&&ua.type!=='shield'){const b=hexBeyond(u.hex,k);if(b>=0&&!cells[b].isVoid&&!unitAt(b))out.add(k);continue;}   // Shield can PUSH an adjacent enemy if the hex behind it is free
+    if(shield&&ua&&ua!==u&&ua.team!==u.team&&ua.type!=='shield'){const b=hexBeyond(u.hex,k);if(b>=0&&!cells[b].isVoid&&cells[b].depth<4&&!unitAt(b))out.add(k);continue;}   // Shield can PUSH an adjacent enemy if the hex behind it is free
     const o=cells[k].owner;if(o!=null&&o!==u.team&&cells[k].count>0)continue;
     if(ua&&ua!==u)continue;out.add(k);}
   return out;}
@@ -207,13 +208,17 @@ function draw(){
   {const RB=apoR/Math.cos(Math.PI/6);ctx.lineWidth=9;ctx.strokeStyle='rgba(150,185,255,.16)';ctx.beginPath();for(let k=0;k<6;k++){const a=60*k*Math.PI/180,px=boardCx+RB*Math.cos(a),py=boardCy+RB*Math.sin(a);k?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.stroke();
    ctx.lineWidth=2.5;ctx.strokeStyle='rgba(175,210,255,.5)';ctx.beginPath();for(let k=0;k<6;k++){const a=60*k*Math.PI/180,px=boardCx+RB*Math.cos(a),py=boardCy+RB*Math.sin(a);k?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.stroke();}
   for(let i=0;i<cells.length;i++){const c=cells[i],ce=centers[i];
-    if(c.isVoid){const wt=c.wtype||0,fc=wt===1?'#2f6f4a':wt===2?'#6a5836':'#475066',ec=wt===1?'#173d28':wt===2?'#3d3320':'#2a3142';
+    if(c.isVoid){const wt=c.wtype||0,fc=wt===1?'#2f6f4a':wt===2?'#6a5836':wt===3?'#37557e':'#475066',ec=wt===1?'#173d28':wt===2?'#3d3320':wt===3?'#21324d':'#2a3142';
       hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle=fc;ctx.fill();ctx.strokeStyle=ec;ctx.lineWidth=2;ctx.stroke();
       ctx.fillStyle='rgba(255,255,255,.10)';hexPath(ce.x,ce.y-3,HEXR-8);ctx.fill();
       if(wt===1){ctx.strokeStyle='rgba(150,255,190,.55)';ctx.lineWidth=1.6;hexPath(ce.x,ce.y,HEXR-7);ctx.stroke();}
       else if(wt===2){ctx.fillStyle='rgba(0,0,0,.28)';for(let k=0;k<4;k++){ctx.beginPath();ctx.arc(ce.x+((k*7)%11-5),ce.y+((k*5)%9-4),2,0,7);ctx.fill();}}
+      else if(wt===3){ctx.strokeStyle='rgba(185,222,255,.6)';ctx.lineWidth=1.4;hexPath(ce.x,ce.y,HEXR-8);ctx.stroke();ctx.strokeStyle='rgba(185,222,255,.38)';hexPath(ce.x,ce.y,HEXR-12);ctx.stroke();}   // insulator = icy
       continue;}
     hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#141d36';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.stroke();
+    if(c.depth>0){const dp=Math.min(5,c.depth);ctx.save();hexPath(ce.x,ce.y,HEXR-3);ctx.clip();const pg=ctx.createRadialGradient(ce.x,ce.y,1,ce.x,ce.y,HEXR);pg.addColorStop(0,`rgba(0,0,0,${0.22+0.13*dp})`);pg.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=pg;ctx.fillRect(ce.x-HEXR,ce.y-HEXR,HEXR*2,HEXR*2);ctx.restore();
+      ctx.strokeStyle='rgba(18,28,52,.55)';for(let d=1;d<=dp;d++){ctx.lineWidth=1;ctx.beginPath();ctx.arc(ce.x,ce.y,(HEXR-5)*(1-d/(dp+1)),0,7);ctx.stroke();}
+      if(dp>=3){ctx.strokeStyle='rgba(125,155,215,.55)';ctx.lineWidth=1.5;hexPath(ce.x,ce.y,HEXR-5);ctx.stroke();}}   // sinkhole pit
     if(reachSet.has(i)&&!busy&&!pull){hexPath(ce.x,ce.y,HEXR-7);ctx.fillStyle='rgba(120,215,255,.12)';ctx.fill();ctx.strokeStyle='rgba(120,215,255,.4)';ctx.lineWidth=1.5;ctx.stroke();}
     if(c.owner!=null&&c.count>0){const cm=critMass(cells,adj,i),frac=Math.min(1,c.count/cm),col=COLORS[c.owner].c,step=Math.min(5,Math.max(1,Math.round(frac*5)));
       hexPath(ce.x,ce.y,HEXR-4);ctx.fillStyle=hexA(col,0.10+0.16*step);ctx.fill();
@@ -261,6 +266,7 @@ function draw(){
   for(let i=orbs.length-1;i>=0;i--){const o=orbs[i],t=(performance.now()-o.t0)/o.dur;if(t>=1){orbs.splice(i,1);continue;}
     const x=o.x0+(o.x1-o.x0)*t,y=o.y0+(o.y1-o.y0)*t-6;ctx.strokeStyle=hexA(o.col,.5);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(o.x0+(o.x1-o.x0)*Math.max(0,t-0.18),o.y0+(o.y1-o.y0)*Math.max(0,t-0.18)-6);ctx.lineTo(x,y);ctx.stroke();
     const rg=ctx.createRadialGradient(x-1,y-1,0,x,y,7);rg.addColorStop(0,'#fff');rg.addColorStop(.5,o.col);rg.addColorStop(1,hexA(o.col,0));ctx.fillStyle=rg;ctx.beginPath();ctx.arc(x,y,6.5,0,7);ctx.fill();ctx.fillStyle=o.col;ctx.beginPath();ctx.arc(x,y,2.6,0,7);ctx.fill();}
+  for(let i=ignite.length-1;i>=0;i--){const o=ignite[i],age=performance.now()-o.t0;if(age>950){ignite.splice(i,1);continue;}const a=1-age/950,r=HEXR*0.4+age*0.05;ctx.strokeStyle=`rgba(255,238,170,${a*0.9})`;ctx.lineWidth=3*a+0.5;ctx.beginPath();ctx.arc(o.x,o.y-6,r,0,7);ctx.stroke();ctx.fillStyle=`rgba(255,234,150,${a})`;ctx.font='bold 15px ui-sans-serif';ctx.textAlign='center';ctx.fillText('✸',o.x,o.y-1);ctx.textAlign='left';}
   for(let i=fx.length-1;i>=0;i--){const f=fx[i],age=Date.now()-f.t;if(age>320){fx.splice(i,1);continue;}const a=1-age/320,r=4+age*0.07;ctx.strokeStyle=`rgba(190,225,255,${a*0.85})`;ctx.lineWidth=2.4*a+0.4;ctx.beginPath();ctx.arc(f.x,f.y,r,0,7);ctx.stroke();}
 }
 function drawUnit(x,y,col,type){ctx.save();ctx.translate(x,y);const R=HEXR*0.5;
@@ -274,8 +280,9 @@ function drawReplayFrame(snap,frac){frac=frac||0;
   ctx.clearRect(0,0,CW,CH);
   ctx.fillStyle='#0b1020';ctx.beginPath();ctx.moveTo(boardCx+apoR*Math.cos(0),boardCy+apoR*Math.sin(0));for(let k=1;k<6;k++)ctx.lineTo(boardCx+apoR*Math.cos(k*Math.PI/3),boardCy+apoR*Math.sin(k*Math.PI/3));ctx.closePath();ctx.fill();
   for(let i=0;i<snap.length;i++){const ce=centers[i],c=snap[i];
-    if(c.isVoid){const wt=c.wtype||0,fc=wt===1?'#2f6f4a':wt===2?'#6a5836':'#475066';hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle=fc;ctx.fill();continue;}
+    if(c.isVoid){const wt=c.wtype||0,fc=wt===1?'#2f6f4a':wt===2?'#6a5836':wt===3?'#37557e':'#475066';hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle=fc;ctx.fill();continue;}
     hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#141d36';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.stroke();
+    if(c.depth>0){ctx.save();hexPath(ce.x,ce.y,HEXR-3);ctx.clip();ctx.fillStyle='rgba(0,0,0,'+(0.18+0.12*Math.min(5,c.depth))+')';ctx.fillRect(ce.x-HEXR,ce.y-HEXR,HEXR*2,HEXR*2);ctx.restore();}
     if(c.owner!=null&&c.count>0){const cm=critMass(snap,adj,i),frac=Math.min(1,c.count/Math.max(1,cm)),col=COLORS[c.owner].c,step=Math.min(5,Math.max(1,Math.round(frac*5)));
       hexPath(ce.x,ce.y,HEXR-4);ctx.fillStyle=hexA(col,0.10+0.16*step);ctx.fill();const rr=3+step*2.2;ctx.fillStyle=col;ctx.beginPath();ctx.arc(ce.x,ce.y,rr*0.7,0,7);ctx.fill();}
     if(c.boom){ctx.fillStyle='rgba(255,255,255,.3)';hexPath(ce.x,ce.y,HEXR-4);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;hexPath(ce.x,ce.y,HEXR-2);ctx.stroke();}}
@@ -299,6 +306,7 @@ function loop(){
         for(const sm of spent){if(sm.vid===p.vid)continue;const sr=HEXR*0.5,d=Math.hypot(p.x-sm.x,p.y-sm.y);if(d<sr){const nx=(p.x-sm.x)/(d||1),ny=(p.y-sm.y)/(d||1),dot=p.vx*nx+p.vy*ny;if(dot<0){p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;}p.x=sm.x+nx*sr;p.y=sm.y+ny*sr;fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // spent pucks = temporary bumpers
         let over=0,bw=null;for(const w of boardWalls){const s=(p.x-boardCx)*w.nx+(p.y-boardCy)*w.ny-w.d;if(s>over){over=s;bw=w;}}
         if(bw){const dot=p.vx*bw.nx+p.vy*bw.ny;if(dot>0){p.vx=(p.vx-2*dot*bw.nx)*RIMB;p.vy=(p.vy-2*dot*bw.ny)*RIMB;const sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}fx.push({x:p.x,y:p.y,t:Date.now()});}p.x-=bw.nx*(over+0.5);p.y-=bw.ny*(over+0.5);}
+        {const ph=nearestHexWithin(p.x,p.y,HEXR*0.95);if(ph>=0&&!cells[ph].isVoid&&cells[ph].depth>=2){const dc=centers[ph],dp=cells[ph].depth;p.vx+=(dc.x-p.x)*0.006*dp;p.vy+=(dc.y-p.y)*0.006*dp;p.vx*=(1-0.01*dp);p.vy*=(1-0.01*dp);if(dp>=3&&Math.hypot(p.vx,p.vy)<SETTLE*1.2){p.x=dc.x;p.y=dc.y;p.done=true;}}}   // sinkhole: gentle funnel; only a deep pit traps a slowing puck
         p.trail.push({x:p.x,y:p.y});if(p.trail.length>22)p.trail.shift();
         if(Math.hypot(p.vx,p.vy)<SETTLE||p.life>900)p.done=true;}
       const settled=proj.filter(p=>p.done);
@@ -350,10 +358,11 @@ function doMove(hex){const u=units[S.sel];
     u.hex2=u.hex;u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;cells[u.hex2].owner=u.team;if(cells[u.hex2].count<1)cells[u.hex2].count=1;S.moved=true;afterAction(2);}
   else{u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;S.moved=true;afterAction(1);}}
 async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;afterAction();}
-function snapCells(){return cells.map(c=>({owner:c.owner,count:c.count,isVoid:c.isVoid,wtype:c.wtype,boom:!!c._boom}));}
+function snapCells(){return cells.map(c=>({owner:c.owner,count:c.count,isVoid:c.isVoid,wtype:c.wtype,depth:c.depth||0,boom:!!c._boom}));}
 function spawnBurstOrbs(ex){const now=performance.now();for(const i of ex){const oc=cells[i].owner,col=oc!=null?COLORS[oc].c:'#cfe6ff';for(const k of adj[i]){if(cells[k].isVoid)continue;orbs.push({x0:centers[i].x,y0:centers[i].y,x1:centers[k].x,y1:centers[k].y,col,t0:now,dur:185});}}}
 async function animateChain(myGen){replayFrames=[snapCells()];let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
   const bd=Math.max(60,185-(g-1)*9),pd=Math.max(34,80-(g-1)*5);   // big chains accelerate so they don't drag
+  if(g===1){const now=performance.now();for(const i of ex)ignite.push({x:centers[i].x,y:centers[i].y,t0:now});}   // mark where the chain ignites
   ex.forEach(i=>cells[i]._boom=true);spawnBurstOrbs(ex);if(replayFrames.length<170)replayFrames.push(snapCells());await delay(bd);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);if(replayFrames.length<170)replayFrames.push(snapCells());await delay(pd);}
   replayFrames.push(snapCells());if(replayFrames.length>52)replayFrames=replayFrames.slice(-52);}   // keep the climactic tail for the victory replay
 function checkKills(){
