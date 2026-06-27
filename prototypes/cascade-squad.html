@@ -57,6 +57,7 @@
   </div>
   <div class="barrow">
     <div class="apwrap"><span class="aplab">Actions</span><span class="ap" id="apdots"></span></div>
+    <button class="btn ghost" id="replay">↺ Replay blast</button>
     <button class="btn ghost" id="pass">End turn</button>
   </div>
   <div class="status" id="status"></div>
@@ -86,7 +87,7 @@ const SPREADW=1.65, SPREADT=0.42;                                 // spread mult
 const WEAP={
   sniper:{key:'sniper',label:'Sniper', n:1, spread:0,    powmul:1.05, val:5, splash:0.0},
   shotgun:{key:'shotgun',label:'Shotgun',n:3, spread:0.32, powmul:0.7,  val:2, splash:0.6},
-  burst:{key:'burst',label:'Burst',    n:2, spread:0.13, powmul:1.0,  val:3, splash:0.95}
+  burst:{key:'burst',label:'Burst',    n:2, spread:0.07, powmul:1.0,  val:3, splash:0.95}
 };
 const SQUAD=['sniper','shotgun','burst','shield'];   // shield = mobile wall, can't fire
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
@@ -127,6 +128,8 @@ function postDeposit(n,me,V){const c=cells[n];if(c.owner==null||c.count<=0)retur
 
 let settings={players:2,board:6,actions:3,walls:6,glide:'slick',clock:'normal',seats:[false,true,false,false]};
 let S=null,units=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,pull=null,pullStart=0,reachSet=new Set(),busy=false,gen=0;
+let flag=null,spent=[],homes=[];
+let replayFrames=[],replaying=false,replayLast=0;
 const isHuman=t=>t===0||(S&&!S.ai[t]);
 function aliveUnits(team){return units.filter(u=>u.team===team&&u.alive);}
 function teamAlive(team){return aliveUnits(team).length>0;}
@@ -146,9 +149,10 @@ function newGame(){
       const unit={team:t,type:SQUAD[u],hex:hx,alive:true};
       if(SQUAD[u]==='shield'){let h2=adj[hx].find(n=>!cells[n].isVoid&&!used.includes(n)&&!occ(n));if(h2==null)h2=adj[hx].find(n=>!cells[n].isVoid)||adj[hx][0];unit.hex2=h2;used.push(h2);cells[h2].owner=t;cells[h2].count=2;}
       used.push(hx);units.push(unit);cells[hx].owner=t;cells[hx].count=2;}}
-  wallHexes=[];const occA=h=>units.some(u=>u.hex===h||u.hex2===h);
+  wallHexes=[];homes=[];spent=[];const occA=h=>units.some(u=>u.hex===h||u.hex2===h);
   // each squad starts behind a barrier (cover toward the centre)
   for(let t=0;t<np;t++){const us=units.filter(u=>u.team===t);let mx=0,my=0;us.forEach(u=>{mx+=centers[u.hex].x;my+=centers[u.hex].y;});mx/=us.length;my/=us.length;
+    homes[t]=nearestHex(mx,my);
     const dx=boardCx-mx,dy=boardCy-my,L=Math.hypot(dx,dy)||1;
     for(let s=-1;s<=1;s++){const px=mx+dx/L*HEXR*1.7+(-dy/L)*s*HEXR*1.5,py=my+dy/L*HEXR*1.7+(dx/L)*s*HEXR*1.5,h=nearestHex(px,py);
       if(h>=0&&!cells[h].isVoid&&!occA(h)&&!adj[h].some(n=>occA(n))){const ty=(Math.random()*3)|0;cells[h].isVoid=true;cells[h].wtype=ty;wallHexes.push(h);}}}
@@ -159,7 +163,8 @@ function newGame(){
     const ty=(Math.random()*3)|0;cells[idx].isVoid=true;cells[idx].wtype=ty;cells[midx].isVoid=true;cells[midx].wtype=ty;wallHexes.push(idx,midx);}
   S={players:np,current:0,ai:settings.seats.slice(0,np),ap:settings.actions,sel:null,moved:false,fired:new Set(),
      over:false,winner:null,turns:0,cap:np*80,gen:(S?S.gen+1:1)};
-  gen++;busy=false;down=null;pull=null;proj=[];fx=[];banner.classList.remove('show');
+  const _ci=coords.findIndex(c=>c[0]===0&&c[1]===0);flag={hex:_ci>=0?_ci:0,carrier:null,captured:false};
+  gen++;busy=false;down=null;pull=null;proj=[];fx=[];replayFrames=[];replaying=false;banner.classList.remove('show');
   beginTurn();
 }
 function beginTurn(){
@@ -173,7 +178,10 @@ function unitReach(ui){const u=units[ui],out=new Set();
   return out;}
 function statusTurn(){const u=S.sel!=null?units[S.sel]:null,mm=!S.moved&&anyMoveFor(S.current),shots=S.fired?S.fired.size:0;
   const lab=u?(u.type==='shield'?'Shield (blocker)':WEAP[u.type].label+(S.fired.has(S.sel)?' — fired':'')):'';
-  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+(mm?`<b>one move required.</b> `:``)+`shots ${shots}/2 · `+(u?`<b>${lab}</b>: ${u.type==='shield'?'tap a glowing hex to crawl — costs 2 actions (it blocks shots)':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a glowing hex to move'}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
+  let flagTag='';
+  if(flag){if(flag.carrier!=null&&units[flag.carrier]&&units[flag.carrier].alive){const ct=units[flag.carrier].team;flagTag=`<b style="color:${COLORS[ct].c}">⚑ ${COLORS[ct].n} carries the flag</b> — reach HOME to win · `;}
+    else flagTag=`<b style="color:#ffd24a">⚑ flag at center</b> — step on it to grab · `;}
+  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+flagTag+(mm?`<b>one move required.</b> `:``)+`shots ${shots}/2 · `+(u?`<b>${lab}</b>: ${u.type==='shield'?'tap a glowing hex to crawl — costs 2 actions (it blocks shots)':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a glowing hex to move'}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
 function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){const col=COLORS[p].c,chip=document.createElement('div'),al=aliveUnits(p).length;
   chip.className='pchip'+(p===S.current&&!S.over?' cur':'')+(al===0?' dead':'');chip.style.color=col;chip.style.borderColor=col+'66';chip.style.background=col+'18';
   chip.style.boxShadow=(p===S.current&&!S.over)?`0 0 0 1.5px ${col},0 0 16px -4px ${col}`:'none';
@@ -206,6 +214,12 @@ function draw(){
       if(c.count===cm-1){ctx.strokeStyle=col;ctx.lineWidth=2;ctx.globalAlpha=.5+.5*Math.sin(Date.now()/180);hexPath(ce.x,ce.y,HEXR-4);ctx.stroke();ctx.globalAlpha=1;}}
     if(c._boom){ctx.strokeStyle='#fff';ctx.lineWidth=3;hexPath(ce.x,ce.y,HEXR-2);ctx.stroke();}
   }
+  // CTF home zones + spent-shot markers (drawn under the units)
+  for(let t=0;t<S.players;t++){if(homes[t]==null||!teamAlive(t))continue;const hc=centers[homes[t]],col=COLORS[t].c;
+    ctx.strokeStyle=hexA(col,.45);ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(hc.x,hc.y,HEXR*0.82,0,7);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=hexA(col,.55);ctx.font='bold 9px ui-sans-serif';ctx.textAlign='center';ctx.fillText('HOME',hc.x,hc.y-HEXR*0.82-3);ctx.textAlign='left';}
+  for(const s of spent){const col=COLORS[s.team].c;ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(s.x,s.y+2,5,3,0,0,7);ctx.fill();
+    ctx.globalAlpha=.55;ctx.fillStyle=s.weak?'#9c7d4f':col;ctx.beginPath();ctx.arc(s.x,s.y-4,4.2,0,7);ctx.fill();ctx.globalAlpha=.8;ctx.strokeStyle=hexA(col,.7);ctx.lineWidth=1;ctx.stroke();ctx.globalAlpha=1;}
   // units
   for(const u of units){if(!u.alive)continue;const col=COLORS[u.team].c,sel=S.sel!=null&&units[S.sel]===u&&!S.over,hs=unitHexes(u).map(h=>centers[h]);
     for(const ce of hs){ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(ce.x+1,ce.y+4,HEXR*0.42,HEXR*0.24,0,0,7);ctx.fill();}
@@ -216,6 +230,11 @@ function draw(){
     const fired=u.team===S.current&&S.fired&&S.fired.has(units.indexOf(u));
     ctx.globalAlpha=fired?0.45:1;for(const ce of hs)drawUnit(ce.x,ce.y,col,u.type);ctx.globalAlpha=1;
     if(fired){const ce=hs[0];ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='bold 11px ui-sans-serif';ctx.textAlign='center';ctx.fillText('✓',ce.x,ce.y-HEXR*0.5);ctx.textAlign='left';}}
+  // the flag
+  if(flag){const fc=centers[flag.hex],carried=flag.carrier!=null&&units[flag.carrier]&&units[flag.carrier].alive,col=carried?COLORS[units[flag.carrier].team].c:'#ffd24a',px=fc.x,py=fc.y-(carried?HEXR*0.5:0);
+    if(!carried){ctx.strokeStyle='rgba(255,210,74,.6)';ctx.lineWidth=2;ctx.globalAlpha=.4+.32*Math.sin(Date.now()/300);ctx.beginPath();ctx.arc(fc.x,fc.y,HEXR*0.7,0,7);ctx.stroke();ctx.globalAlpha=1;}
+    ctx.strokeStyle='#caa23a';ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(px,py+11);ctx.lineTo(px,py-13);ctx.stroke();
+    ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(px,py-13);ctx.lineTo(px+16,py-9);ctx.lineTo(px,py-4.5);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=1;ctx.stroke();}
   // pull aim preview
   if(pull&&!busy&&isHuman(S.current)&&!S.over&&S.sel!=null&&units[S.sel].type!=='shield'){const u=units[S.sel],ce=centers[u.hex],dx=ce.x-pull.x,dy=ce.y-pull.y,m=Math.min(Math.hypot(dx,dy),MAXPULL),dir=Math.atan2(dy,dx),power=clamp(m/MAXPULL,0.05,1),col=COLORS[u.team].c;
     ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(pull.x,pull.y);ctx.stroke();ctx.setLineDash([]);
@@ -239,7 +258,21 @@ function drawUnit(x,y,col,type){ctx.save();ctx.translate(x,y);const R=HEXR*0.5;
   else if(type==='burst'){ctx.beginPath();ctx.roundRect?ctx.roundRect(-R*0.8,-R*0.6,R*1.6,R*1.2,3):ctx.rect(-R*0.8,-R*0.6,R*1.6,R*1.2);ctx.fill();ctx.stroke();ctx.fillStyle='#06141a';ctx.beginPath();ctx.arc(-R*0.3,0,1.8,0,7);ctx.arc(R*0.3,0,1.8,0,7);ctx.fill();}
   else{ctx.beginPath();ctx.roundRect?ctx.roundRect(-R*0.95,-R*0.72,R*1.9,R*1.44,4):ctx.rect(-R*0.95,-R*0.72,R*1.9,R*1.44);ctx.fill();ctx.stroke();ctx.strokeStyle='#06141a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-R*0.95,0);ctx.lineTo(R*0.95,0);ctx.moveTo(0,-R*0.72);ctx.lineTo(0,0);ctx.moveTo(-R*0.45,0);ctx.lineTo(-R*0.45,R*0.72);ctx.moveTo(R*0.45,0);ctx.lineTo(R*0.45,R*0.72);ctx.stroke();}   // shield = brick wall
   ctx.restore();}
+function drawReplayFrame(snap){
+  ctx.clearRect(0,0,CW,CH);
+  ctx.fillStyle='#0b1020';ctx.beginPath();ctx.moveTo(boardCx+apoR*Math.cos(0),boardCy+apoR*Math.sin(0));for(let k=1;k<6;k++)ctx.lineTo(boardCx+apoR*Math.cos(k*Math.PI/3),boardCy+apoR*Math.sin(k*Math.PI/3));ctx.closePath();ctx.fill();
+  for(let i=0;i<snap.length;i++){const ce=centers[i],c=snap[i];
+    if(c.isVoid){const wt=c.wtype||0,fc=wt===1?'#2f6f4a':wt===2?'#6a5836':'#475066';hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle=fc;ctx.fill();continue;}
+    hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#141d36';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.stroke();
+    if(c.owner!=null&&c.count>0){const cm=critMass(snap,adj,i),frac=Math.min(1,c.count/Math.max(1,cm)),col=COLORS[c.owner].c,step=Math.min(5,Math.max(1,Math.round(frac*5)));
+      hexPath(ce.x,ce.y,HEXR-4);ctx.fillStyle=hexA(col,0.10+0.16*step);ctx.fill();const rr=3+step*2.2;ctx.fillStyle=col;ctx.beginPath();ctx.arc(ce.x,ce.y,rr*0.7,0,7);ctx.fill();}
+    if(c.boom){ctx.fillStyle='rgba(255,255,255,.3)';hexPath(ce.x,ce.y,HEXR-4);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;hexPath(ce.x,ce.y,HEXR-2);ctx.stroke();}}
+  ctx.fillStyle='rgba(255,255,255,.92)';ctx.font='bold 15px ui-sans-serif';ctx.textAlign='center';ctx.fillText('◉ REPLAY',CW/2,26);ctx.textAlign='left';
+}
 function loop(){
+  if(replaying){const idx=Math.floor((performance.now()-replayLast)/200);
+    if(idx>=replayFrames.length){replaying=false;}
+    else{drawReplayFrame(replayFrames[idx]);requestAnimationFrame(loop);return;}}
   if(S){
     if(pull&&pullStart&&!busy&&!S.over&&isHuman(S.current)&&S.sel!=null&&units[S.sel].alive&&units[S.sel].type!=='shield'&&settings.clock!=='off'&&performance.now()-pullStart>(AIMCLOCK[settings.clock]||1500)){
       const pp=pull;pull=null;pullStart=0;down=null;downmoved=false;firePull(pp);}
@@ -255,7 +288,7 @@ function loop(){
         p.trail.push({x:p.x,y:p.y});if(p.trail.length>22)p.trail.shift();
         if(Math.hypot(p.vx,p.vy)<SETTLE||p.life>900)p.done=true;}
       const settled=proj.filter(p=>p.done);
-      for(const p of settled)crater(p.x,p.y,p.team,p.val,p.splash);
+      for(const p of settled){crater(p.x,p.y,p.team,p.val,p.splash);spent.push({team:p.team,x:p.x,y:p.y,weak:!!p.weak});}
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
     }
@@ -270,7 +303,7 @@ function crater(bx,by,owner,val,splash){const hi=nearestHexWithin(bx,by,HEXR*0.9
   const rpx=HEXR*(0.5+splash);
   for(let i=0;i<cells.length;i++){if(cells[i].isVoid)continue;const d=Math.hypot(centers[i].x-bx,centers[i].y-by);if(d>rpx)continue;depositShot(i,owner,Math.max(1,Math.round(val*(1-0.5*d/rpx))));flash(i);}}
 function xy(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(CW/r.width),y:(e.clientY-r.top)*(CH/r.height)};}
-cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||!isHuman(S.current))return;down=xy(e);downmoved=false;pull=null;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||replaying||!isHuman(S.current))return;down=xy(e);downmoved=false;pull=null;cv.setPointerCapture(e.pointerId);});
 cv.addEventListener('pointermove',e=>{if(!down||busy)return;const p=xy(e);if(Math.hypot(p.x-down.x,p.y-down.y)>12)downmoved=true;if(downmoved&&S.sel!=null){if(pull==null)pullStart=performance.now();pull=p;}});
 cv.addEventListener('pointerup',e=>{if(!down){return;}const up=xy(e);const tap=!downmoved,wasPull=pull;down=null;pull=null;pullStart=0;if(busy||!isHuman(S.current)||S.over)return;
   if(wasPull&&S.sel!=null){firePull(wasPull);return;}
@@ -279,9 +312,10 @@ cv.addEventListener('pointerup',e=>{if(!down){return;}const up=xy(e);const tap=!
     if(u&&u.team===S.current){S.sel=units.indexOf(u);refreshReach();statusTurn();return;}
     if(hex>=0&&reachSet.has(hex)&&S.sel!=null){doMove(hex);return;}}
 });
-document.getElementById('pass').addEventListener('click',()=>{if(!S||S.over||busy||!isHuman(S.current))return;
+document.getElementById('pass').addEventListener('click',()=>{if(!S||S.over||busy||replaying||!isHuman(S.current))return;
   if(!S.moved&&anyMoveFor(S.current)){status.innerHTML=`<b>You must move a unit this turn.</b> Tap a unit, then a glowing hex.`;return;}
   endTurn();});
+document.getElementById('replay').addEventListener('click',()=>{if(busy||replaying)return;if(!replayFrames||replayFrames.length<2){status.innerHTML='<b>No blast to replay yet</b> — fire a shot that sets off a chain.';return;}replaying=true;replayLast=performance.now();});
 function aimSteadyMs(){const c=AIMCLOCK[settings.clock]||1500;return settings.clock==='off'?1600:c*0.85;}
 function aimHoldT(){return (pull&&pullStart)?clamp((performance.now()-pullStart)/aimSteadyMs(),0,1):0;}
 function curSpreadMul(){return SPREADW+(SPREADT-SPREADW)*aimHoldT();}
@@ -293,15 +327,17 @@ function firePull(pp){const u=S.sel!=null?units[S.sel]:null;if(!u)return;
   const ce=centers[u.hex],dx=ce.x-pp.x,dy=ce.y-pp.y,m=Math.hypot(dx,dy);
   if(m<12){statusTurn();return;}
   fireUnit(u,Math.atan2(dy,dx),clamp(m/MAXPULL,0.05,1),curSpreadMul());}
-function fireUnit(u,aim,power,sprMul=1){busy=true;reachSet=new Set();S.fired.add(units.indexOf(u));const ce=centers[u.hex],w=WEAP[u.type];proj=[];
+function fireUnit(u,aim,power,sprMul=1){busy=true;reachSet=new Set();spent=spent.filter(s=>s.team!==u.team);S.fired.add(units.indexOf(u));const ce=centers[u.hex],w=WEAP[u.type];proj=[];
   for(let s=0;s<w.n;s++){const a=aim+(s-(w.n-1)/2)*w.spread*sprMul+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul;
     proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false});}}
 function doMove(hex){const u=units[S.sel];
   if(u.type==='shield'){if(S.ap<2){status.innerHTML=`<b>The Shield costs 2 actions to move.</b>`;return;}u.hex2=u.hex;u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;cells[u.hex2].owner=u.team;if(cells[u.hex2].count<1)cells[u.hex2].count=1;S.moved=true;afterAction(2);}
   else{u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;S.moved=true;afterAction(1);}}
 async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;afterAction();}
-async function animateChain(myGen){let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
-  ex.forEach(i=>cells[i]._boom=true);await delay(130);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);await delay(95);}}
+function snapCells(){return cells.map(c=>({owner:c.owner,count:c.count,isVoid:c.isVoid,wtype:c.wtype,boom:!!c._boom}));}
+async function animateChain(myGen){replayFrames=[snapCells()];let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
+  ex.forEach(i=>cells[i]._boom=true);replayFrames.push(snapCells());await delay(130);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);replayFrames.push(snapCells());await delay(95);}
+  replayFrames.push(snapCells());}
 function checkKills(){
   const adjU=(a,b)=>{for(const ha of unitHexes(a))for(const hb of unitHexes(b))if(adj[ha].includes(hb))return true;return false;};
   const threat=new Set();
@@ -312,12 +348,23 @@ function checkKills(){
     units.forEach((u2,j)=>{if(j===i||!u2.alive||u2.team!==u.team)return;if(adjU(u,u2)&&!threat.has(j))saved=true;});
     if(!saved)dead.push(i);});
   dead.forEach(i=>{units[i].alive=false;});
+  if(flag&&flag.carrier!=null&&!units[flag.carrier].alive)flag.carrier=null;   // carrier fell -> flag drops where it lay
   const teams=[];for(let p=0;p<S.players;p++)if(teamAlive(p))teams.push(p);
   if(teams.length<=1){S.over=true;S.winner=teams[0]!=null?teams[0]:S.current;renderScore();renderAP();showBanner();return true;}
   return false;
 }
+function checkFlag(){
+  if(!flag)return false;
+  if(flag.carrier!=null){const c=units[flag.carrier];
+    if(!c||!c.alive){flag.carrier=null;}
+    else{flag.hex=c.hex;const hm=homes[c.team];
+      if(hm!=null&&(c.hex===hm||adj[c.hex].includes(hm))){S.over=true;S.winner=c.team;flag.captured=true;renderScore();renderAP();showBanner();return true;}}}
+  if(flag.carrier==null){for(let i=0;i<units.length;i++){const u=units[i];if(u.alive&&(u.hex===flag.hex||u.hex2===flag.hex)){flag.carrier=i;flag.hex=u.hex;break;}}}
+  return false;
+}
 function afterAction(cost=1){
   busy=false;
+  if(checkFlag())return;
   if(checkKills())return;
   S.ap-=cost;renderScore();renderAP();
   if(S.ap<=0){endTurn();return;}
@@ -337,9 +384,17 @@ function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn
     let safe=0;for(const u2 of units){if(u2.alive&&u2.team===u.team&&u2!==u&&adjU(u,u2)&&!isThreat(u2))safe++;}
     let nd=1e9;for(const mm of mine)for(const mh of unitHexes(mm))for(const uh of unitHexes(u))nd=Math.min(nd,Math.hypot(centers[uh].x-centers[mh].x,centers[uh].y-centers[mh].y));
     const sc=safe*1000+nd;if(sc<eb){eb=sc;et=u;}}
-  // mandatory step first — advance the unit furthest from the enemy
-  if(!S.moved&&anyMoveFor(me)){let mu=null,md=-1;const goal=et?centers[et.hex]:{x:boardCx,y:boardCy};for(const u of mine){if(u.type==='shield'||unitReach(units.indexOf(u)).size===0)continue;const d=Math.hypot(goal.x-centers[u.hex].x,goal.y-centers[u.hex].y);if(d>md){md=d;mu=u;}}
-    if(mu){const rs=[...unitReach(units.indexOf(mu))];let best=rs[0],bb=1e9;for(const h of rs){const d=Math.hypot(centers[h].x-goal.x,centers[h].y-goal.y);if(d<bb){bb=d;best=h;}}S.sel=units.indexOf(mu);doMove(best);return;}}
+  // CTF: hunt the enemy flag-carrier (kill it to drop the flag); plan our own flag moves
+  const myCarrier=(flag&&flag.carrier!=null&&units[flag.carrier].alive&&units[flag.carrier].team===me)?units[flag.carrier]:null;
+  const enemyCarrier=(flag&&flag.carrier!=null&&units[flag.carrier].alive&&units[flag.carrier].team!==me)?units[flag.carrier]:null;
+  if(enemyCarrier)et=enemyCarrier;
+  // mandatory step first — run the flag home / grab a loose flag, else advance the unit furthest from the enemy
+  if(!S.moved&&anyMoveFor(me)){let mu=null,goalHex=null;
+    if(myCarrier&&myCarrier.type!=='shield'&&unitReach(units.indexOf(myCarrier)).size>0){mu=myCarrier;goalHex=homes[me];}
+    else if(flag&&flag.carrier==null){let bd=1e9;for(const u of mine){if(u.type==='shield'||unitReach(units.indexOf(u)).size===0)continue;const d=Math.hypot(centers[u.hex].x-centers[flag.hex].x,centers[u.hex].y-centers[flag.hex].y);if(d<bd){bd=d;mu=u;goalHex=flag.hex;}}}
+    if(mu&&goalHex!=null){const g2=centers[goalHex],rs=[...unitReach(units.indexOf(mu))];let best=rs[0],bb=1e9;for(const h of rs){const d=Math.hypot(centers[h].x-g2.x,centers[h].y-g2.y);if(d<bb){bb=d;best=h;}}S.sel=units.indexOf(mu);doMove(best);return;}
+    let mu2=null,md=-1;const goal=et?centers[et.hex]:{x:boardCx,y:boardCy};for(const u of mine){if(u.type==='shield'||unitReach(units.indexOf(u)).size===0)continue;const d=Math.hypot(goal.x-centers[u.hex].x,goal.y-centers[u.hex].y);if(d>md){md=d;mu2=u;}}
+    if(mu2){const rs=[...unitReach(units.indexOf(mu2))];let best=rs[0],bb=1e9;for(const h of rs){const d=Math.hypot(centers[h].x-goal.x,centers[h].y-goal.y);if(d<bb){bb=d;best=h;}}S.sel=units.indexOf(mu2);doMove(best);return;}}
   // fire — only fireable units: not a shield, not already fired, under the 2-shot cap
   const canFire=u=>u.type!=='shield'&&!S.fired.has(units.indexOf(u))&&S.fired.size<2;
   let bestU=null,bestTgt=-1,bestS=-1e9;
@@ -360,7 +415,7 @@ function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn
   for(const u of mine){if(canFire(u)){const ce=centers[u.hex],T=et?centers[et.hex]:{x:boardCx,y:boardCy},aim=Math.atan2(T.y-ce.y,T.x-ce.x)+(Math.random()-.5)*0.2;S.sel=units.indexOf(u);fireUnit(u,aim,0.6);return;}}
   endTurn();
 }
-function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;bannerSub.textContent='Last squad standing.';banner.classList.add('show');}
+function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;bannerSub.textContent=(flag&&flag.captured)?'Captured the flag!':'Last squad standing.';banner.classList.add('show');}
 
 const scoreboard=document.getElementById('scoreboard'),status=document.getElementById('status'),banner=document.getElementById('banner');
 const bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub');
