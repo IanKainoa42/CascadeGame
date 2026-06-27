@@ -135,6 +135,12 @@ function aliveUnits(team){return units.filter(u=>u.team===team&&u.alive);}
 function teamAlive(team){return aliveUnits(team).some(u=>u.type!=='shield');}   // a lone invincible shield can't keep a wiped squad in the game
 function unitHexes(u){return u.hex2!=null?[u.hex,u.hex2]:[u.hex];}
 function unitAt(hex){return units.find(u=>u.alive&&(u.hex===hex||u.hex2===hex));}
+function unitsAdj(a,b){for(const ha of unitHexes(a))for(const hb of unitHexes(b))if(adj[ha].includes(hb))return true;return false;}
+function wallUnitSet(){   // shields + every teammate connected (adjacency chain) to one
+  const inWall=new Set();units.forEach((u,i)=>{if(u.alive&&u.type==='shield')inWall.add(i);});
+  let grew=true;while(grew){grew=false;units.forEach((u,i)=>{if(!u.alive||inWall.has(i))return;for(const j of inWall){if(units[j].team===u.team&&unitsAdj(u,units[j])){inWall.add(i);grew=true;break;}}});}
+  return inWall;}
+function wallUnitHexes(){const hx=[];wallUnitSet().forEach(i=>{for(const h of unitHexes(units[i]))hx.push(h);});return hx;}
 function moveCost(u){return u.type==='shield'?2:1;}
 function anyMoveFor(team){return aliveUnits(team).some(u=>(S?S.ap>=moveCost(u):true)&&unitReach(units.indexOf(u)).size>0);}
 
@@ -234,6 +240,8 @@ function draw(){
   for(const s of spent){const col=COLORS[s.team].c,R=HEXR*0.42;ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(s.x,s.y+R*0.55,R*0.95,R*0.5,0,0,7);ctx.fill();
     const rg=ctx.createRadialGradient(s.x-2,s.y-2,1,s.x,s.y,R);rg.addColorStop(0,s.weak?'#c9a36a':'#fff');rg.addColorStop(.55,col);rg.addColorStop(1,hexA(col,.25));ctx.fillStyle=rg;ctx.beginPath();ctx.arc(s.x,s.y,R,0,7);ctx.fill();
     ctx.strokeStyle=hexA(col,.95);ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(s.x,s.y,R,0,7);ctx.stroke();}
+  // wall line: connected shield+teammates
+  {const ws=[...wallUnitSet()];for(let a=0;a<ws.length;a++)for(let b=a+1;b<ws.length;b++){const ua=units[ws[a]],ub=units[ws[b]];if(ua.team!==ub.team||!unitsAdj(ua,ub))continue;const ca=centers[ua.hex],cb=centers[ub.hex];ctx.strokeStyle=hexA(COLORS[ua.team].c,.32);ctx.lineWidth=HEXR*0.5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(ca.x,ca.y);ctx.lineTo(cb.x,cb.y);ctx.stroke();ctx.lineCap='butt';}}
   // units
   for(const u of units){if(!u.alive)continue;const col=COLORS[u.team].c,sel=S.sel!=null&&units[S.sel]===u&&!S.over,hs=unitHexes(u).map(h=>centers[h]);
     for(const ce of hs){ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(ce.x+1,ce.y+4,HEXR*0.42,HEXR*0.24,0,0,7);ctx.fill();}
@@ -296,13 +304,13 @@ function loop(){
   if(S){
     if(pull&&pullStart&&!busy&&!S.over&&isHuman(S.current)&&S.sel!=null&&units[S.sel].alive&&units[S.sel].type!=='shield'&&settings.clock!=='off'&&performance.now()-pullStart>(AIMCLOCK[settings.clock]||1500)){
       const pp=pull;pull=null;pullStart=0;down=null;downmoved=false;firePull(pp);}
-    if(proj.length){for(const p of proj){
+    if(proj.length){const wallH=wallUnitHexes();for(const p of proj){
         p.vx*=FR;p.vy*=FR;p.x+=p.vx;p.y+=p.vy;p.life=(p.life||0)+1;
         for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.84){const wt=cells[wi].wtype||0;
           if(wt===2){if(!p.mud)p.mud=new Set();if(!p.mud.has(wi)){p.vx*=MUDSLOW;p.vy*=MUDSLOW;p.val=Math.max(1,Math.round(p.val*MUDWEAK));p.weak=true;p.mud.add(wi);fx.push({x:wc.x,y:wc.y,t:Date.now()});}continue;}   // mud: glide through, slow + weaken once
           let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.x=wc.x+nx*HEXR*0.9;p.y=wc.y+ny*HEXR*0.9;
           const kk=wt===1?1.3:WALLK;p.vx=(p.vx-2*dot*nx)*kk;p.vy=(p.vy-2*dot*ny)*kk;if(wt===1){const sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}fx.push({x:p.x,y:p.y,t:Date.now()});}break;}}
-        {let hit=false;for(const u of units){if(!u.alive||u.type!=='shield')continue;for(const sh of unitHexes(u)){const wc=centers[sh];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.72){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;p.x=wc.x+nx*HEXR*0.72;p.y=wc.y+ny*HEXR*0.72;fx.push({x:p.x,y:p.y,t:Date.now()});hit=true;break;}}if(hit)break;}}   // Shield = mobile wall (2 hexes)
+        for(const sh of wallH){if(sh===p.fromHex)continue;const wc=centers[sh];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.66){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;p.x=wc.x+nx*HEXR*0.66;p.y=wc.y+ny*HEXR*0.66;fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // Shield + teammates connected to it = a wall line
         for(const sm of spent){if(sm.vid===p.vid)continue;const sr=HEXR*0.5,d=Math.hypot(p.x-sm.x,p.y-sm.y);if(d<sr){const nx=(p.x-sm.x)/(d||1),ny=(p.y-sm.y)/(d||1),dot=p.vx*nx+p.vy*ny;if(dot<0){p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;}p.x=sm.x+nx*sr;p.y=sm.y+ny*sr;fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // spent pucks = temporary bumpers
         let over=0,bw=null;for(const w of boardWalls){const s=(p.x-boardCx)*w.nx+(p.y-boardCy)*w.ny-w.d;if(s>over){over=s;bw=w;}}
         if(bw){const dot=p.vx*bw.nx+p.vy*bw.ny;if(dot>0){p.vx=(p.vx-2*dot*bw.nx)*RIMB;p.vy=(p.vy-2*dot*bw.ny)*RIMB;const sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}fx.push({x:p.x,y:p.y,t:Date.now()});}p.x-=bw.nx*(over+0.5);p.y-=bw.ny*(over+0.5);}
@@ -350,7 +358,7 @@ function firePull(pp){const u=S.sel!=null?units[S.sel]:null;if(!u)return;
   fireUnit(u,Math.atan2(dy,dx),clamp(m/MAXPULL,0.05,1),curSpreadMul());}
 function fireUnit(u,aim,power,sprMul=1){busy=true;reachSet=new Set();spent=spent.filter(s=>s.team!==u.team||s.stamp===S.turns);volleyId++;S.fired.add(units.indexOf(u));const ce=centers[u.hex],w=WEAP[u.type],vid=volleyId,bturn=S.turns;proj=[];
   for(let s=0;s<w.n;s++){const a=aim+(s-(w.n-1)/2)*w.spread*sprMul+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul;
-    proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false,vid,bturn});}}
+    proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false,vid,bturn,fromHex:u.hex});}}
 function doMove(hex){const u=units[S.sel];
   if(u.type==='shield'){if(S.ap<2){status.innerHTML=`<b>The Shield costs 2 actions to move.</b>`;return;}
     const pushed=unitAt(hex);
