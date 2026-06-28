@@ -41,7 +41,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>CASCADE · SQUAD</h1><span class="tag">3 units · 5 actions a turn · pull back &amp; fire · detonate the enemy</span></header>
+  <header class="top"><h1>CASCADE · SQUAD</h1><span class="tag">5-unit squad · pull back &amp; fire · detonate the enemy</span></header>
   <div class="controls">
     <div class="group"><label>Format</label><div class="seg" data-group="format"><button data-v="1v1">1v1</button><button data-v="3-ffa">3 FFA</button><button data-v="4-ffa">4 FFA</button><button data-v="6-ffa">6 FFA</button><button data-v="3v3">3v3</button><button data-v="2v2v2">2v2v2</button></div></div>
     <div class="group"><label>Board</label><div class="seg" data-group="board"><button data-v="7">M</button><button data-v="9">L</button><button data-v="11">XL</button></div></div>
@@ -65,7 +65,7 @@
   <details class="help">
     <summary>How to play</summary>
     <ul>
-      <li><b>You command a 4-unit squad:</b> a <b>Sniper</b>, <b>Shotgun</b>, <b>Burst trooper</b>, and a <b>Shield</b> — a mobile wall that <b>can't fire</b> but <b>blocks shots</b> (move it to body-block for your squad). Each turn = <b>3 actions</b> (bump it up in the controls). <b>Every action is a shot OR a move — your choice; nothing is forced.</b> Spend the whole turn firing without moving a muscle if you like. <b>Shoot first, then move</b> (once you move, shooting's done for the turn). Each unit fires <b>once per turn</b>. The <b>Burst</b> is a <b>Tommy gun</b>: one pull <b>sprays five pucks</b> in rapid succession (one action) — a moving trail of your color.</li>
+      <li><b>You command a 5-unit squad:</b> a <b>Sniper</b>, <b>Shotgun</b>, <b>two Burst troopers</b>, and a <b>Shield</b> — a mobile wall that <b>can't fire</b> but <b>blocks shots</b> (move it to body-block for your squad). Each turn = <b>3 actions</b> (bump it up in the controls). <b>Every action is a shot OR a move — your choice; nothing is forced.</b> Spend the whole turn firing without moving a muscle if you like. <b>Shoot first, then move</b> (once you move, shooting's done for the turn). Each unit fires <b>once per turn</b>. The <b>Burst</b> is a <b>Tommy gun</b>: one pull <b>sprays five pucks</b> in rapid succession (one action) — a moving trail of your color.</li>
       <li><b>Tap a unit to select it</b> (it lights up). Then <b>drag back from it and release</b> to fire its weapon, or <b>tap a glowing hex</b> to step it there.</li>
       <li><b>Each weapon hits differently:</b> <b>Sniper</b> = one bolt, no splash, drops a heavy <b>5</b> on the hex it lands (one shot/turn). <b>Shotgun</b> = a spray of <b>3</b> light pucks (one shot/turn). <b>Burst</b> = a <b>Tommy-gun spray</b>: one pull rips <b>five single pucks</b> one after another in a spray cone, <b>laying down a path</b> of your color (a handy counter to a dominating team). Drag back &amp; release in the spray direction; hold to tighten aim.</li>
       <li><b>Pucks glide like air hockey</b>, bank off walls and the rim, and where each stops it <b>paints orbs</b> (your color builds 2×, enemy ground chips at half). A hex at full brightness <b>overloads</b> and <b>bursts</b> into its neighbors — chains ripple out.</li>
@@ -75,7 +75,7 @@
       <li><b>Carpool (toggle).</b> Flip <b style="color:#f5c85a">🚗 Carpool</b> on and, when your units are bunched into a connected clump, the squad-move directions glow <b style="color:#f5c85a">gold</b> — tap one to <b>slide the whole clump one hex together for a single action</b>. Leave it off (default) to move units one at a time and <b>de-clump</b> normally.</li>
       <li><b>Stick together — cohesion.</b> A unit caught in a blast <b>survives if a friendly unit is right beside it</b> and not also hit; to kill connected units you must <b>surround the whole clump at once</b>. Every squad also <b>starts behind a barrier</b>, so you'll bank a shot or maneuver to get an angle. Staying tight (and behind your Shield) is real defense.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v2.5 — movement is optional (spend every action firing if you want; shoot-then-move still applies). Burst is a Tommy-gun spray: one pull rips five small pucks in rapid succession (one action); each fires a touch harder than the last and glides a little longer, so the trail reaches outward. No 2-shot cap — your action budget is the cap. Faster AI turns. · v2.4 — surround-only kills: a direct hit now <b>bumps</b> a unit aside, you fall only when ringed in (walls count as sealed sides). Shield costs <b>1 action</b>, starts in midfield, and <b>pivots when you pull one end</b> (or tap to step). Monochrome immovables. A hit <b>knocks you ~2 hexes the way you were struck</b> (no kill). Faceted rim bounces off angled edges and no longer swallows pucks in the gutter. <b>Carpool:</b> a connected clump slides as one for 1 action (gold hexes).</p>
+    <p style="color:#8e9ab8;font-size:12px">v2.5 — movement is optional (spend every action firing if you want; shoot-then-move still applies). Two Burst troopers now. Burst is a Tommy-gun / flamethrower spray: one pull rips five small pucks that decay fast and slide little — a short reaching cone (one action), each a touch harder than the last. No 2-shot cap — your action budget is the cap. Faster AI turns. · v2.4 — surround-only kills: a direct hit now <b>bumps</b> a unit aside, you fall only when ringed in (walls count as sealed sides). Shield costs <b>1 action</b>, starts in midfield, and <b>pivots when you pull one end</b> (or tap to step). Monochrome immovables. A hit <b>knocks you ~2 hexes the way you were struck</b> (no kill). Faceted rim bounces off angled edges and no longer swallows pucks in the gutter. <b>Carpool:</b> a connected clump slides as one for 1 action (gold hexes).</p>
   </details>
   <footer>Pick a unit, pull back, bank it — and blow them off the board.</footer>
 </div>
@@ -93,9 +93,9 @@ const SPREADW=1.65, SPREADT=0.42;                                 // spread mult
 const WEAP={
   sniper:{key:'sniper',label:'Sniper', n:1, spread:0,    powmul:1.05, val:5, splash:0.0},
   shotgun:{key:'shotgun',label:'Shotgun',n:3, spread:0.32, powmul:0.7,  val:2, splash:0.6},
-  burst:{key:'burst',label:'Burst',    n:5, spread:0.16, powmul:0.86, val:2, splash:0.18, stagger:9, ramp:0.13, fr:0.986}   // Tommy-gun: ONE pull sprays five small pucks in rapid succession; each fires a touch harder than the last and glides longer, laying a reaching trail
+  burst:{key:'burst',label:'Burst',    n:5, spread:0.18, powmul:0.92, val:2, splash:0.18, stagger:9, ramp:0.07, fr:0.9, maxlife:26}   // Tommy-gun / flamethrower: ONE pull sprays five small pucks that decay fast and slide little — short reaching cone, each a touch harder than the last
 };
-const SQUAD=['sniper','shotgun','burst','shield'];   // shield = mobile wall, can't fire
+const SQUAD=['sniper','shotgun','burst','burst','shield'];   // two Tommy-gun troopers; shield = mobile wall, can't fire
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 let N=6, HEXR=30;
 
@@ -343,7 +343,7 @@ function loop(){
         let over=0,bw=null;for(const w of boardWalls){const s=(p.x-boardCx)*w.nx+(p.y-boardCy)*w.ny-w.d;if(s>over){over=s;bw=w;}}
         if(bw){const dot=p.vx*bw.nx+p.vy*bw.ny;if(dot>0){p.vx=(p.vx-2*dot*bw.nx)*RIMB;p.vy=(p.vy-2*dot*bw.ny)*RIMB;let sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}else if(sm<RIMFLOOR){const f=RIMFLOOR/(sm||1);p.vx*=f;p.vy*=f;}fx.push({x:p.x,y:p.y,t:Date.now()});}p.x-=bw.nx*(over+0.8);p.y-=bw.ny*(over+0.8);}   // floor the rebound speed so a puck always bounces back out of the gutter instead of dying in it
         p.trail.push({x:p.x,y:p.y});if(p.trail.length>22)p.trail.shift();
-        if((Math.hypot(p.vx,p.vy)<SETTLE&&!bw)||p.life>900)p.done=true;}   // settle only when slow AND off the rim — a puck touching the rim keeps bouncing
+        if((Math.hypot(p.vx,p.vy)<SETTLE&&!bw)||p.life>900||(p.maxlife&&p.life>p.maxlife&&!bw))p.done=true;}   // settle only when slow AND off the rim — a puck touching the rim keeps bouncing
       const settled=proj.filter(p=>p.done);
       for(const p of settled){const lh=nearestHexWithin(p.x,p.y,HEXR*0.9);if(lh>=0&&p.hx!=null)impactDir.set(lh,{x:p.hx,y:p.hy});crater(p.x,p.y,p.team,p.val,p.splash);spent.push({team:p.team,x:p.x,y:p.y,weak:!!p.weak,stamp:p.bturn,vid:p.vid});}
       proj=proj.filter(p=>!p.done);
@@ -385,7 +385,7 @@ function firePull(pp,sm){const u=S.sel!=null?units[S.sel]:null;if(!u)return;
   fireUnit(u,Math.atan2(dy,dx),clamp(m/MAXPULL,0.05,1),sm!=null?sm:curSpreadMul());}
 function fireUnit(u,aim,power,sprMul=1){busy=true;reachSet=new Set();spent=spent.filter(s=>s.team!==u.team||s.stamp===S.turns);volleyId++;S.fired.add(units.indexOf(u));const ce=centers[u.hex],w=WEAP[u.type],vid=volleyId,bturn=S.turns;proj=[];
   for(let s=0;s<w.n;s++){const a=aim+(w.stagger?(Math.random()-.5)*w.spread*2:(s-(w.n-1)/2)*w.spread*sprMul)+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul*(w.ramp?1+s*w.ramp:1);   // ramp: each staggered puck launches a touch harder than the last so it reaches a little further, laying more path
-    proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false,vid,bturn,fromHex:u.hex,wait:w.stagger?s*w.stagger:0,fr:w.fr||null,bs:!!w.stagger});}}   // stagger = machine-gun: each puck waits a few frames so they spray one after another
+    proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false,vid,bturn,fromHex:u.hex,wait:w.stagger?s*w.stagger:0,fr:w.fr||null,maxlife:w.maxlife||0,bs:!!w.stagger});}}   // stagger = machine-gun: each puck waits a few frames so they spray one after another
 function doMove(hex){const u=units[S.sel];
   if(u.type==='shield'){if(S.ap<1){statusTurn();return;}
     const pushed=unitAt(hex);
