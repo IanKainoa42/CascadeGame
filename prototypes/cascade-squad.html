@@ -385,7 +385,7 @@ function firePull(pp,sm){const u=S.sel!=null?units[S.sel]:null;if(!u)return;
   fireUnit(u,Math.atan2(dy,dx),clamp(m/MAXPULL,0.05,1),sm!=null?sm:curSpreadMul());}
 function fireUnit(u,aim,power,sprMul=1){busy=true;reachSet=new Set();spent=spent.filter(s=>s.team!==u.team||s.stamp===S.turns);volleyId++;S.fired.add(units.indexOf(u));const ce=centers[u.hex],w=WEAP[u.type],vid=volleyId,bturn=S.turns;proj=[];
   const hstep=w.hexstep?Math.sqrt(3)*HEXR*(1-(w.fr||FR))/(w.fr||FR):0;   // launch-speed bump that adds ~one hex of friction stopping-distance per puck
-  for(let s=0;s<w.n;s++){const a=aim+(w.stagger?(Math.random()-.5)*w.spread*2:(s-(w.n-1)/2)*w.spread*sprMul)+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul+s*hstep*w.hexstep;   // each staggered puck stops ~hexstep hexes farther than the last, stepping the trail outward by a hex
+  for(let s=0;s<w.n;s++){const a=aim+(w.stagger?(Math.random()-.5)*w.spread*2:(s-(w.n-1)/2)*w.spread*sprMul)+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul+s*hstep;   // each staggered puck stops ~one hex farther than the last (hstep is 0 for non-stepping weapons)
     proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false,vid,bturn,fromHex:u.hex,wait:w.stagger?s*w.stagger:0,fr:w.fr||null,maxlife:w.maxlife||0,bs:!!w.stagger});}}   // reach scales with pull power (launch speed); each puck stops ~one hex past the last; maxlife is a generous safety cap, friction is what makes the flame die   // stagger = machine-gun: each puck waits a few frames so they spray one after another
 function doMove(hex){const u=units[S.sel];
   if(u.type==='shield'){if(S.ap<1){statusTurn();return;}
