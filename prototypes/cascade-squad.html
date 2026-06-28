@@ -67,12 +67,13 @@
       <li><b>Tap a unit to select it</b> (it lights up). Then <b>drag back from it and release</b> to fire its weapon, or <b>tap a glowing hex</b> to step it there.</li>
       <li><b>Each weapon hits differently:</b> <b>Sniper</b> = one bolt, no splash, drops a heavy <b>5</b> on the hex it lands. <b>Shotgun</b> = a spray of <b>3</b> light pucks. <b>Burst</b> = <b>2</b> pucks with a bit more splash. (Tuned so a kill takes a few turns of setup, not one shot.)</li>
       <li><b>Pucks glide like air hockey</b>, bank off walls and the rim, and where each stops it <b>paints orbs</b> (your color builds 2×, enemy ground chips at half). A hex at full brightness <b>overloads</b> and <b>bursts</b> into its neighbors — chains ripple out.</li>
-      <li><b>Barriers vary:</b> <b style="color:#7fe0a8">rubber</b> caroms hot, <b style="color:#9fb0cf">stone</b> deflects, and <b style="color:#b9deff">insulator</b> (icy) <b>contains chain reactions</b> — set up near it to keep blasts from spreading. Your spent pucks also stay as <b>sandbag</b> bumpers till you fire again. The rim <b>speeds you up</b> — long shots want a bank.</li>
+      <li><b>Barriers vary (the immovables are monochrome so they never clash with team colors):</b> <b style="color:#eef2f8">white rubber</b> caroms hot, <b style="color:#aab4c6">dark stone</b> deflects, and <b style="color:#b9deff">black insulator</b> (icy) <b>contains chain reactions</b> — set up near it to keep blasts from spreading. Your spent pucks also stay as <b>sandbag</b> bumpers till you fire again. The rim <b>speeds you up</b> — long shots want a bank.</li>
       <li><b>Watch the chain:</b> a <b style="color:#ffea96">✸ golden flash</b> marks where each cascade <b>ignites</b>, and balls fly out to every hex it feeds. Take the fortified <b>center bunker</b> and run the <b>⚑ flag</b> back to your <b>HOME</b> to win.</li>
       <li><b>Kill by explosion only.</b> Build a chain that <b>bursts onto an enemy unit's hex</b> to take it out — a stray puck won't do it. <b>Wipe the enemy squad to win.</b></li>
+      <li><b>Carpool.</b> When your units are bunched into a connected clump, the squad-move directions glow <b style="color:#f5c85a">gold</b> — tap one to <b>slide the whole clump one hex together for a single action</b>, so a tight formation repositions cheaply.</li>
       <li><b>Stick together — cohesion.</b> A unit caught in a blast <b>survives if a friendly unit is right beside it</b> and not also hit; to kill connected units you must <b>surround the whole clump at once</b>. Every squad also <b>starts behind a barrier</b>, so you'll bank a shot or maneuver to get an angle. Staying tight (and behind your Shield) is real defense.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v1.2 — 4-unit squad (Sniper / Shotgun / Burst / Shield). Fire once per unit, max 2 shots, 1 move; start behind cover; cohesion (connected units survive together); mobile Shield blocks shots.</p>
+    <p style="color:#8e9ab8;font-size:12px">v2.4 — surround-only kills: a direct hit now <b>bumps</b> a unit aside, you fall only when ringed in (walls count as sealed sides). Shield costs <b>1 action</b>, starts in midfield, and <b>pivots when you pull one end</b> (or tap to step). Monochrome immovables. A hit <b>knocks you ~2 hexes the way you were struck</b> (no kill). Faceted rim bounces off angled edges and no longer swallows pucks in the gutter. <b>Carpool:</b> a connected clump slides as one for 1 action (gold hexes).</p>
   </details>
   <footer>Pick a unit, pull back, bank it — and blow them off the board.</footer>
 </div>
@@ -81,7 +82,8 @@ const COLORS=[{n:'Cyan',c:'#22d3ee'},{n:'Rose',c:'#fb7185'},{n:'Amber',c:'#f5b53
 const FORMATS={'1v1':{np:2,ally:[0,1]},'3-ffa':{np:3,ally:[0,1,2]},'4-ffa':{np:4,ally:[0,1,2,3]},'6-ffa':{np:6,ally:[0,1,2,3,4,5]},'3v3':{np:6,ally:[0,0,0,1,1,1]},'2v2v2':{np:6,ally:[0,0,1,1,2,2]}};
 function allyOf(sq){const f=FORMATS[settings.format]||FORMATS['1v1'];return f.ally[sq]!=null?f.ally[sq]:sq;}
 const CW=1040, CH=760, cx=520, cy=380;
-const WALLK=0.72, RIMB=1.3, SPDCAP=30, SETTLE=0.5, MAXPULL=210, GLIDE={grip:0.958,slick:0.978,ice:0.99};
+const WALLK=0.72, RIMB=1.3, RIMFLOOR=3.6, SPDCAP=30, SETTLE=1.0, MAXPULL=210, GLIDE={grip:0.958,slick:0.978,ice:0.99};
+const RIMFACETS=12;   // the board rim is a 12-faceted ring (cuts the 6 corners into angled hex edges) so pucks deflect off angles instead of a flat wall
 let FR=GLIDE.slick;
 const MUDSLOW=0.6, MUDWEAK=0.55;   // mud = pass-through drag: keep ~60% speed, ~55% value, once per patch
 const AIMCLOCK={off:1e9, chill:3600, normal:2400, snappy:1400};   // ms before a held aim auto-fires (more generous now)
@@ -117,7 +119,7 @@ function layout(){
   let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;pts.forEach(p=>{mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y);});
   const ox=cx-(mnx+mxx)/2,oy=cy-(mny+mxy)/2;
   centers=pts.map(p=>({x:p.x+ox,y:p.y+oy}));boardCx=cx;boardCy=cy;boardRad=Math.max(mxx-mnx,mxy-mny)/2+HEXR;
-  apoR=boardRad*0.92;boardWalls=[];for(let k=0;k<6;k++){const a=(30+60*k)*Math.PI/180;boardWalls.push({nx:Math.cos(a),ny:Math.sin(a),d:apoR});}
+  apoR=boardRad*0.95;boardWalls=[];for(let k=0;k<RIMFACETS;k++){const a=(360/RIMFACETS*k+15)*Math.PI/180;boardWalls.push({nx:Math.cos(a),ny:Math.sin(a),d:apoR});}
   return coords;
 }
 function nearestHex(x,y){let bi=-1,bd=1e9;for(let i=0;i<centers.length;i++){if(cells[i].isVoid)continue;const d=(centers[i].x-x)**2+(centers[i].y-y)**2;if(d<bd){bd=d;bi=i;}}return bi;}
@@ -130,7 +132,9 @@ function postDeposit(n,me,V){const c=cells[n];if(c.owner==null||c.count<=0)retur
 
 let settings={format:'1v1',players:2,board:9,actions:3,walls:10,glide:'slick',clock:'chill',seats:[false,true,false,false,false,false]};
 let S=null,units=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,pull=null,pullStart=0,reachSet=new Set(),busy=false,gen=0;
+let impactDir=new Map();   // hex -> {x,y} unit vector of the hit that captured it, so knockback goes the way you were struck
 let flag=null,spent=[],homes=[],orbs=[],coordsG=[],ignite=[];
+let carpoolSet=new Set(),groupMoves=new Map();   // carpool: a connected ally clump can shift as one for 1 action — carpoolSet = glow hexes, groupMoves: targetHex -> {dest}
 let replayFrames=[],replaying=false,replayLast=0,volleyId=0;
 const isHuman=t=>t===0||(S&&!S.ai[t]);
 function aliveUnits(team){return units.filter(u=>u.team===team&&u.alive);}
@@ -143,8 +147,9 @@ function wallUnitSet(){   // shields + every teammate connected (adjacency chain
   let grew=true;while(grew){grew=false;units.forEach((u,i)=>{if(!u.alive||inWall.has(i))return;for(const j of inWall){if(allyOf(units[j].team)===allyOf(u.team)&&unitsAdj(u,units[j])){inWall.add(i);grew=true;break;}}});}
   return inWall;}
 function wallUnitHexes(){const hx=[];wallUnitSet().forEach(i=>{for(const h of unitHexes(units[i]))hx.push(h);});return hx;}
-function moveCost(u){return u.type==='shield'?2:1;}
-function anyMoveFor(team){return aliveUnits(team).some(u=>(S?S.ap>=moveCost(u):true)&&unitReach(units.indexOf(u)).size>0);}
+function moveCost(u){return 1;}   // every unit (incl. Shield) costs 1 action to move/pivot
+function anyMoveFor(team){return aliveUnits(team).some(u=>{const i=units.indexOf(u);if(S&&S.ap<moveCost(u))return false;if(unitReach(i).size>0)return true;
+  const g=connectedGroup(i);if(g.size>=2)for(const[dq,dr]of DIRS)if(groupShift(g,dq,dr))return true;return false;});}
 
 function newGame(){
   settings.players=(FORMATS[settings.format]||FORMATS['1v1']).np;
@@ -153,7 +158,10 @@ function newGame(){
   units=[];
   for(let t=0;t<np;t++){const ang=Math.PI/2+2*Math.PI*t/np;const bx=boardCx+Math.cos(ang)*boardRad*0.8,by=boardCy+Math.sin(ang)*boardRad*0.8;
     const used=[];const occ=h=>units.some(z=>z.hex===h||z.hex2===h);
-    for(let u=0;u<SQUAD.length;u++){let hx=nearestHex(bx+(u-1.5)*HEXR*1.45*Math.cos(ang+1.57),by+(u-1.5)*HEXR*1.45*Math.sin(ang+1.57));
+    for(let u=0;u<SQUAD.length;u++){
+      let hx=SQUAD[u]==='shield'
+        ? nearestHex(bx+(boardCx-bx)*0.36,by+(boardCy-by)*0.36)   // Shield starts advanced toward midfield, detached from the squad & off the cover wall
+        : nearestHex(bx+(u-1.5)*HEXR*1.45*Math.cos(ang+1.57),by+(u-1.5)*HEXR*1.45*Math.sin(ang+1.57));
       let g=0;while((used.includes(hx)||occ(hx))&&g++<40){const nb=adj[hx];hx=nb[(Math.random()*nb.length)|0];}
       const unit={team:t,type:SQUAD[u],hex:hx,alive:true};
       if(SQUAD[u]==='shield'){let h2=adj[hx].find(n=>!cells[n].isVoid&&!used.includes(n)&&!occ(n));if(h2==null)h2=adj[hx].find(n=>!cells[n].isVoid)||adj[hx][0];unit.hex2=h2;used.push(h2);cells[h2].owner=t;cells[h2].count=2;}
@@ -173,7 +181,7 @@ function newGame(){
   // central bunker: ring of stone around the flag pocket, with gap chokepoints to enter
   {const ring=[];for(let i=0;i<cells.length;i++){const q=coords[i][0],r=coords[i][1],dist=(Math.abs(q)+Math.abs(r)+Math.abs(q+r))/2;if(dist===2)ring.push(i);}
    ring.sort((a,b)=>Math.atan2(centers[a].y-boardCy,centers[a].x-boardCx)-Math.atan2(centers[b].y-boardCy,centers[b].x-boardCx));
-   ring.forEach((h,k)=>{if(k%4===0)return;if(cells[h].isVoid||occA(h)||adj[h].some(n=>occA(n)))return;cells[h].isVoid=true;cells[h].wtype=0;wallHexes.push(h);});}
+   ring.forEach((h,k)=>{if(k%2===0)return;if(cells[h].isVoid||occA(h)||adj[h].some(n=>occA(n)))return;cells[h].isVoid=true;cells[h].wtype=0;wallHexes.push(h);});}   // alternating wall/gap -> clear lanes into the centre instead of a near-solid wall
   S={players:np,current:0,ai:settings.seats.slice(0,np),ap:settings.actions,sel:null,moved:false,fired:new Set(),
      over:false,winner:null,turns:0,cap:np*80,gen:(S?S.gen+1:1)};
   const _ci=coords.findIndex(c=>c[0]===0&&c[1]===0);flag={hex:_ci>=0?_ci:0,carrier:null,captured:false};
@@ -185,7 +193,25 @@ function beginTurn(){
   if(S.ai[S.current]){reachSet=new Set();status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is moving up…`;scheduleAI();}
   else{refreshReach();statusTurn();}
 }
-function refreshReach(){reachSet=S.sel!=null?unitReach(S.sel):new Set();}
+function refreshReach(){reachSet=S.sel!=null?unitReach(S.sel):new Set();carpoolSet=new Set();groupMoves=new Map();
+  if(S.sel!=null){const grp=connectedGroup(S.sel);
+    if(grp.size>=2){const u=units[S.sel];for(const[dq,dr]of DIRS){const dest=groupShift(grp,dq,dr);if(!dest)continue;const t=hexShift(u.hex,dq,dr);if(t>=0){reachSet.add(t);carpoolSet.add(t);groupMoves.set(t,{dest});}}}}}
+function connectedGroup(ui){const u0=units[ui],group=new Set([ui]);let grew=true;   // every alive same-alliance unit reachable through an adjacency chain from ui
+  while(grew){grew=false;units.forEach((u,j)=>{if(group.has(j)||!u.alive||allyOf(u.team)!==allyOf(u0.team))return;for(const g of group){if(unitsAdj(units[g],u)){group.add(j);grew=true;break;}}});}
+  return group;}
+function hexShift(h,dq,dr){if(!coordsG.length)return -1;const q=coordsG[h][0]+dq,r=coordsG[h][1]+dr;return coordsG.findIndex(c=>c[0]===q&&c[1]===r);}
+function groupShift(group,dq,dr){   // rigidly translate the whole clump by one hex; returns a Map(unitIndex -> [newHexes]) or null if any unit can't make the step
+  const inGroup=h=>{for(const j of group){const u=units[j];if(u.hex===h||u.hex2===h)return true;}return false;};
+  const dest=new Map();
+  for(const j of group){const u=units[j],nh=[];for(const h of unitHexes(u)){const t=hexShift(h,dq,dr);if(t<0)return null;nh.push(t);}dest.set(j,nh);}
+  for(const[j,nh]of dest){for(const t of nh){if(cells[t].isVoid)return null;
+    const o=cells[t].owner;if(o!=null&&allyOf(o)!==allyOf(units[j].team)&&cells[t].count>0)return null;   // can't roll onto enemy-held ground
+    const occ=units.find(z=>z.alive&&!group.has(units.indexOf(z))&&(z.hex===t||z.hex2===t));if(occ)return null;}}   // or onto a unit outside the clump
+  return dest;}
+function doCarpool(mv){const dest=mv.dest;
+  for(const[j,nh]of dest){const u=units[j];u.hex=nh[0];if(nh.length>1)u.hex2=nh[1];}
+  for(const[j,nh]of dest){const u=units[j];for(const t of nh){cells[t].owner=u.team;if(cells[t].count<1)cells[t].count=1;fx.push({x:centers[t].x,y:centers[t].y,t:Date.now()});}}
+  S.moved=true;afterAction(1);}
 function hexBeyond(from,through){if(!coordsG.length)return -1;const dq=coordsG[through][0]-coordsG[from][0],dr=coordsG[through][1]-coordsG[from][1],q=coordsG[through][0]+dq,r=coordsG[through][1]+dr;return coordsG.findIndex(c=>c[0]===q&&c[1]===r);}
 function unitReach(ui){const u=units[ui],out=new Set(),shield=u.type==='shield';
   for(const k of adj[u.hex]){if(cells[k].isVoid)continue;if(u.hex2!=null&&k===u.hex2)continue;
@@ -199,7 +225,7 @@ function statusTurn(){const u=S.sel!=null?units[S.sel]:null,mm=!S.moved&&anyMove
   let flagTag='';
   if(flag){if(flag.carrier!=null&&units[flag.carrier]&&units[flag.carrier].alive){const ct=units[flag.carrier].team;flagTag=`<b style="color:${COLORS[ct].c}">⚑ ${COLORS[ct].n} carries the flag</b> — reach HOME to win · `;}
     else flagTag=`<b style="color:#ffd24a">⚑ flag at center</b> — step on it to grab · `;}
-  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+flagTag+(mm?`<b>one move required.</b> `:``)+`shots ${shots}/2 · `+(u?`<b>${lab}</b>: ${u.type==='shield'?'tap a glowing hex to crawl (2 actions) — blocks every shot, shoves enemies; falls only if your whole connected line is surrounded':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a glowing hex to move'}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
+  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+flagTag+(mm?`<b>one move required.</b> `:``)+`shots ${shots}/2 · `+(u?`<b>${lab}</b>: ${u.type==='shield'?'pull one end to <b>pivot</b> it, or tap a glowing hex to step (1 action) — blocks every shot, shoves enemies; falls only if your whole connected line is surrounded':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a cyan hex to move; tap a <b style="color:#f5c85a">gold</b> hex to carpool the whole connected squad one step (1 action)'}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
 function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){const col=COLORS[p].c,chip=document.createElement('div'),al=aliveUnits(p).length;
   chip.className='pchip'+(p===S.current&&!S.over?' cur':'')+(al===0?' dead':'');chip.style.color=col;chip.style.borderColor=col+'66';chip.style.background=col+'18';
   chip.style.boxShadow=(p===S.current&&!S.over)?`0 0 0 1.5px ${col},0 0 16px -4px ${col}`:'none';
@@ -218,14 +244,14 @@ function draw(){
   {const RB=apoR/Math.cos(Math.PI/6);ctx.lineWidth=9;ctx.strokeStyle='rgba(150,185,255,.16)';ctx.beginPath();for(let k=0;k<6;k++){const a=60*k*Math.PI/180,px=boardCx+RB*Math.cos(a),py=boardCy+RB*Math.sin(a);k?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.stroke();
    ctx.lineWidth=2.5;ctx.strokeStyle='rgba(175,210,255,.5)';ctx.beginPath();for(let k=0;k<6;k++){const a=60*k*Math.PI/180,px=boardCx+RB*Math.cos(a),py=boardCy+RB*Math.sin(a);k?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.stroke();}
   for(let i=0;i<cells.length;i++){const c=cells[i],ce=centers[i];
-    if(c.isVoid){const wt=c.wtype||0,fc=wt===1?'#2f6f4a':wt===3?'#37557e':'#475066',ec=wt===1?'#173d28':wt===3?'#21324d':'#2a3142';
-      hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle=fc;ctx.fill();ctx.strokeStyle=ec;ctx.lineWidth=2;ctx.stroke();
-      ctx.fillStyle='rgba(255,255,255,.10)';hexPath(ce.x,ce.y-3,HEXR-8);ctx.fill();
-      if(wt===1){ctx.strokeStyle='rgba(150,255,190,.55)';ctx.lineWidth=1.6;hexPath(ce.x,ce.y,HEXR-7);ctx.stroke();}
-      else if(wt===3){ctx.strokeStyle='rgba(185,222,255,.6)';ctx.lineWidth=1.4;hexPath(ce.x,ce.y,HEXR-8);ctx.stroke();ctx.strokeStyle='rgba(185,222,255,.38)';hexPath(ce.x,ce.y,HEXR-12);ctx.stroke();}   // insulator = icy
+    if(c.isVoid){const wt=c.wtype||0,fc=wt===1?'#eef2f8':wt===3?'#0b0e15':'#39414f',ec=wt===1?'#9aa6ba':wt===3?'#6f86ad':'#9099ad';   // immovables = monochrome: rubber WHITE / stone DARK GRAY / insulator BLACK+icy
+      hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle=fc;ctx.fill();ctx.strokeStyle=ec;ctx.lineWidth=2.8;ctx.stroke();
+      if(wt===1){ctx.fillStyle='rgba(70,82,104,.22)';hexPath(ce.x,ce.y,HEXR-9);ctx.fill();ctx.strokeStyle='rgba(120,134,158,.6)';ctx.lineWidth=1.6;hexPath(ce.x,ce.y,HEXR-7);ctx.stroke();}   // white rubber: faint inner ring so it reads as bouncy, not blank
+      else{ctx.fillStyle='rgba(255,255,255,.08)';hexPath(ce.x,ce.y-3,HEXR-8);ctx.fill();
+        if(wt===3){ctx.strokeStyle='rgba(185,222,255,.65)';ctx.lineWidth=1.4;hexPath(ce.x,ce.y,HEXR-8);ctx.stroke();ctx.strokeStyle='rgba(185,222,255,.4)';hexPath(ce.x,ce.y,HEXR-12);ctx.stroke();}}   // insulator = icy edge on black
       continue;}
     hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#141d36';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.stroke();
-    if(reachSet.has(i)&&!busy&&!pull){hexPath(ce.x,ce.y,HEXR-7);ctx.fillStyle='rgba(120,215,255,.12)';ctx.fill();ctx.strokeStyle='rgba(120,215,255,.4)';ctx.lineWidth=1.5;ctx.stroke();}
+    if(reachSet.has(i)&&!busy&&!pull){const car=carpoolSet.has(i);hexPath(ce.x,ce.y,HEXR-7);ctx.fillStyle=car?'rgba(245,200,90,.16)':'rgba(120,215,255,.12)';ctx.fill();ctx.strokeStyle=car?'rgba(245,200,90,.7)':'rgba(120,215,255,.4)';ctx.lineWidth=car?2:1.5;ctx.stroke();}
     if(c.owner!=null&&c.count>0){const cm=critMass(cells,adj,i),frac=Math.min(1,c.count/cm),col=COLORS[c.owner].c,step=Math.min(5,Math.max(1,Math.round(frac*5)));
       hexPath(ce.x,ce.y,HEXR-4);ctx.fillStyle=hexA(col,0.10+0.16*step);ctx.fill();
       const rr=3+step*2.2,rg=ctx.createRadialGradient(ce.x,ce.y,1,ce.x,ce.y,rr+5);rg.addColorStop(0,'#fff');rg.addColorStop(.3,col);rg.addColorStop(1,hexA(col,0));
@@ -288,7 +314,7 @@ function drawReplayFrame(snap,frac){frac=frac||0;
   ctx.clearRect(0,0,CW,CH);
   ctx.fillStyle='#0b1020';ctx.beginPath();ctx.moveTo(boardCx+apoR*Math.cos(0),boardCy+apoR*Math.sin(0));for(let k=1;k<6;k++)ctx.lineTo(boardCx+apoR*Math.cos(k*Math.PI/3),boardCy+apoR*Math.sin(k*Math.PI/3));ctx.closePath();ctx.fill();
   for(let i=0;i<snap.length;i++){const ce=centers[i],c=snap[i];
-    if(c.isVoid){const wt=c.wtype||0,fc=wt===1?'#2f6f4a':wt===3?'#37557e':'#475066';hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle=fc;ctx.fill();continue;}
+    if(c.isVoid){const wt=c.wtype||0,fc=wt===1?'#eef2f8':wt===3?'#0b0e15':'#39414f';hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle=fc;ctx.fill();continue;}
     hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#141d36';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.stroke();
     if(c.owner!=null&&c.count>0){const cm=critMass(snap,adj,i),frac=Math.min(1,c.count/Math.max(1,cm)),col=COLORS[c.owner].c,step=Math.min(5,Math.max(1,Math.round(frac*5)));
       hexPath(ce.x,ce.y,HEXR-4);ctx.fillStyle=hexA(col,0.10+0.16*step);ctx.fill();const rr=3+step*2.2;ctx.fillStyle=col;ctx.beginPath();ctx.arc(ce.x,ce.y,rr*0.7,0,7);ctx.fill();}
@@ -305,17 +331,18 @@ function loop(){
       const sm=curSpreadMul();const pp=pull;pull=null;pullStart=0;down=null;downmoved=false;firePull(pp,sm);}
     if(proj.length){const wallH=wallUnitHexes();for(const p of proj){
         p.vx*=FR;p.vy*=FR;p.x+=p.vx;p.y+=p.vy;p.life=(p.life||0)+1;
-        for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.84){const wt=cells[wi].wtype||0;
-          let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.x=wc.x+nx*HEXR*0.9;p.y=wc.y+ny*HEXR*0.9;
+        {const spd=Math.hypot(p.vx,p.vy);if(spd>SETTLE){p.hx=p.vx/spd;p.hy=p.vy/spd;}}   // remember travel heading -> direct-hit knockback direction
+        for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.9){const wt=cells[wi].wtype||0;   // 0.9 closes the edge-gaps so pucks stop threading between adjacent walls
+          let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.x=wc.x+nx*HEXR*0.94;p.y=wc.y+ny*HEXR*0.94;
           const kk=wt===1?1.3:WALLK;p.vx=(p.vx-2*dot*nx)*kk;p.vy=(p.vy-2*dot*ny)*kk;if(wt===1){const sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}fx.push({x:p.x,y:p.y,t:Date.now()});}break;}}
         for(const sh of wallH){if(sh===p.fromHex)continue;const wc=centers[sh];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.66){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;p.x=wc.x+nx*HEXR*0.66;p.y=wc.y+ny*HEXR*0.66;fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // Shield + teammates connected to it = a wall line
         for(const sm of spent){if(sm.vid===p.vid)continue;const sr=HEXR*0.5,d=Math.hypot(p.x-sm.x,p.y-sm.y);if(d<sr){const nx=(p.x-sm.x)/(d||1),ny=(p.y-sm.y)/(d||1),dot=p.vx*nx+p.vy*ny;if(dot<0){p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;}p.x=sm.x+nx*sr;p.y=sm.y+ny*sr;fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // spent pucks = temporary bumpers
         let over=0,bw=null;for(const w of boardWalls){const s=(p.x-boardCx)*w.nx+(p.y-boardCy)*w.ny-w.d;if(s>over){over=s;bw=w;}}
-        if(bw){const dot=p.vx*bw.nx+p.vy*bw.ny;if(dot>0){p.vx=(p.vx-2*dot*bw.nx)*RIMB;p.vy=(p.vy-2*dot*bw.ny)*RIMB;const sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}fx.push({x:p.x,y:p.y,t:Date.now()});}p.x-=bw.nx*(over+0.5);p.y-=bw.ny*(over+0.5);}
+        if(bw){const dot=p.vx*bw.nx+p.vy*bw.ny;if(dot>0){p.vx=(p.vx-2*dot*bw.nx)*RIMB;p.vy=(p.vy-2*dot*bw.ny)*RIMB;let sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}else if(sm<RIMFLOOR){const f=RIMFLOOR/(sm||1);p.vx*=f;p.vy*=f;}fx.push({x:p.x,y:p.y,t:Date.now()});}p.x-=bw.nx*(over+0.8);p.y-=bw.ny*(over+0.8);}   // floor the rebound speed so a puck always bounces back out of the gutter instead of dying in it
         p.trail.push({x:p.x,y:p.y});if(p.trail.length>22)p.trail.shift();
-        if(Math.hypot(p.vx,p.vy)<SETTLE||p.life>900)p.done=true;}
+        if((Math.hypot(p.vx,p.vy)<SETTLE&&!bw)||p.life>900)p.done=true;}   // settle only when slow AND off the rim — a puck touching the rim keeps bouncing
       const settled=proj.filter(p=>p.done);
-      for(const p of settled){crater(p.x,p.y,p.team,p.val,p.splash);spent.push({team:p.team,x:p.x,y:p.y,weak:!!p.weak,stamp:p.bturn,vid:p.vid});}
+      for(const p of settled){const lh=nearestHexWithin(p.x,p.y,HEXR*0.9);if(lh>=0&&p.hx!=null)impactDir.set(lh,{x:p.hx,y:p.hy});crater(p.x,p.y,p.team,p.val,p.splash);spent.push({team:p.team,x:p.x,y:p.y,weak:!!p.weak,stamp:p.bturn,vid:p.vid});}
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
     }
@@ -332,11 +359,12 @@ function crater(bx,by,owner,val,splash){const hi=nearestHexWithin(bx,by,HEXR*0.9
 function xy(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(CW/r.width),y:(e.clientY-r.top)*(CH/r.height)};}
 cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||replaying||!isHuman(S.current))return;down=xy(e);downmoved=false;pull=null;cv.setPointerCapture(e.pointerId);});
 cv.addEventListener('pointermove',e=>{if(!down||busy)return;const p=xy(e);if(Math.hypot(p.x-down.x,p.y-down.y)>12)downmoved=true;if(downmoved&&S.sel!=null){if(pull==null)pullStart=performance.now();pull=p;}});
-cv.addEventListener('pointerup',e=>{if(!down){return;}const up=xy(e);const tap=!downmoved,wasPull=pull,sm=curSpreadMul();down=null;pull=null;pullStart=0;if(busy||!isHuman(S.current)||S.over)return;
-  if(wasPull&&S.sel!=null){firePull(wasPull,sm);return;}
+cv.addEventListener('pointerup',e=>{if(!down){return;}const startPt=down;const up=xy(e);const tap=!downmoved,wasPull=pull,sm=curSpreadMul();down=null;pull=null;pullStart=0;if(busy||!isHuman(S.current)||S.over)return;
+  if(wasPull&&S.sel!=null){const su=units[S.sel];if(su&&su.type==='shield'){if(!shieldPivot(su,wasPull,startPt))statusTurn();return;}firePull(wasPull,sm);return;}
   if(tap){const hex=nearestHexWithin(up.x,up.y,HEXR);
     const u=hex>=0?unitAt(hex):null;
     if(u&&u.team===S.current){S.sel=units.indexOf(u);refreshReach();statusTurn();return;}
+    if(hex>=0&&groupMoves.has(hex)&&S.sel!=null){doCarpool(groupMoves.get(hex));return;}
     if(hex>=0&&reachSet.has(hex)&&S.sel!=null){doMove(hex);return;}}
 });
 document.getElementById('pass').addEventListener('click',()=>{if(!S||S.over||busy||replaying||!isHuman(S.current))return;
@@ -357,11 +385,25 @@ function fireUnit(u,aim,power,sprMul=1){busy=true;reachSet=new Set();spent=spent
   for(let s=0;s<w.n;s++){const a=aim+(s-(w.n-1)/2)*w.spread*sprMul+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul;
     proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false,vid,bturn,fromHex:u.hex});}}
 function doMove(hex){const u=units[S.sel];
-  if(u.type==='shield'){if(S.ap<2){status.innerHTML=`<b>The Shield costs 2 actions to move.</b>`;return;}
+  if(u.type==='shield'){if(S.ap<1){statusTurn();return;}
     const pushed=unitAt(hex);
     if(pushed&&pushed!==u){if(pushed.team===u.team||pushed.type==='shield'){statusTurn();return;}const b=hexBeyond(u.hex,hex);if(b<0||cells[b].isVoid||unitAt(b)){statusTurn();return;}pushed.hex=b;cells[b].owner=pushed.team;if(cells[b].count<1)cells[b].count=1;fx.push({x:centers[b].x,y:centers[b].y,t:Date.now()});}   // shove the enemy back a hex
-    u.hex2=u.hex;u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;cells[u.hex2].owner=u.team;if(cells[u.hex2].count<1)cells[u.hex2].count=1;S.moved=true;afterAction(2);}
+    u.hex2=u.hex;u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;cells[u.hex2].owner=u.team;if(cells[u.hex2].count<1)cells[u.hex2].count=1;S.moved=true;afterAction(1);}
   else{u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;S.moved=true;afterAction(1);}}
+function shieldPivot(u,releasePt,startPt){   // pull one end of the Shield -> it swings around the OTHER end (the hinge). Grab either end to pivot from either hinge.
+  if(u.hex2==null||S.ap<1)return false;
+  const A=u.hex,B=u.hex2;
+  const dA=Math.hypot(centers[A].x-startPt.x,centers[A].y-startPt.y),dB=Math.hypot(centers[B].x-startPt.x,centers[B].y-startPt.y);
+  const grabbed=dA<dB?A:B,hinge=dA<dB?B:A;   // the end you grabbed moves; the far end anchors
+  let best=-1,bb=1e9;
+  for(const k of adj[hinge]){if(cells[k].isVoid||k===grabbed||k===hinge)continue;const ua=unitAt(k);if(ua&&ua!==u)continue;
+    const o=cells[k].owner;if(o!=null&&allyOf(o)!==allyOf(u.team)&&cells[k].count>0)continue;   // can't pivot onto enemy-held ground
+    const d=Math.hypot(centers[k].x-releasePt.x,centers[k].y-releasePt.y);if(d<bb){bb=d;best=k;}}
+  if(best<0)return false;
+  u.hex=hinge;u.hex2=best;
+  cells[hinge].owner=u.team;if(cells[hinge].count<1)cells[hinge].count=1;
+  cells[best].owner=u.team;if(cells[best].count<1)cells[best].count=1;
+  fx.push({x:centers[best].x,y:centers[best].y,t:Date.now()});S.moved=true;afterAction(1);return true;}
 async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;afterAction();}
 function snapCells(){return cells.map(c=>({owner:c.owner,count:c.count,isVoid:c.isVoid,wtype:c.wtype,boom:!!c._boom}));}
 function spawnBurstOrbs(ex){const now=performance.now();for(const i of ex){const oc=cells[i].owner,col=oc!=null?COLORS[oc].c:'#cfe6ff';for(const k of adj[i]){if(cells[k].isVoid)continue;orbs.push({x0:centers[i].x,y0:centers[i].y,x1:centers[k].x,y1:centers[k].y,col,t0:now,dur:185});}}}
@@ -370,15 +412,31 @@ async function animateChain(myGen){replayFrames=[snapCells()];let g=0;while(g++<
   if(g===1){const now=performance.now();for(const i of ex)ignite.push({x:centers[i].x,y:centers[i].y,t0:now});}   // mark where the chain ignites
   ex.forEach(i=>cells[i]._boom=true);spawnBurstOrbs(ex);if(replayFrames.length<170)replayFrames.push(snapCells());await delay(bd);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);if(replayFrames.length<170)replayFrames.push(snapCells());await delay(pd);}
   replayFrames.push(snapCells());if(replayFrames.length>52)replayFrames=replayFrames.slice(-52);}   // keep the climactic tail for the victory replay
+function applyBumps(){   // a hit no longer kills — it KNOCKS the unit up to 2 hexes along the impact direction (the puck's travel for a direct hit, away from the blast for a cascade). nowhere to go = surrounded -> checkKills fells it
+  const enemyOn=(h,team)=>{const c=cells[h];return c.owner!=null&&allyOf(c.owner)!==allyOf(team)&&c.count>0;};
+  const stepDir=(h,dx,dy,u,loose)=>{let best=-1,bd=loose?-2:0.15;   // pick the neighbour most aligned with the knockback direction (loose: accept any escape just to clear the captured tile)
+    for(const k of adj[h]){if(cells[k].isVoid||k===u.hex2||enemyOn(k,u.team))continue;const ua=unitAt(k);if(ua&&ua!==u)continue;
+      const vx=centers[k].x-centers[h].x,vy=centers[k].y-centers[h].y,L=Math.hypot(vx,vy)||1,dot=(vx*dx+vy*dy)/L;
+      if(dot>bd){bd=dot;best=k;}}
+    return best;};
+  units.forEach(u=>{if(!u.alive||u.type==='shield')return;   // Shields fall only when their whole line is surrounded (no bump)
+    if(!enemyOn(u.hex,u.team))return;   // only a directly-captured unit gets knocked
+    let dir=impactDir.get(u.hex);
+    if(!dir){let ex=0,ey=0;for(const k of adj[u.hex])if(enemyOn(k,u.team)){ex+=centers[k].x-centers[u.hex].x;ey+=centers[k].y-centers[u.hex].y;}const L=Math.hypot(ex,ey);if(L>0)dir={x:-ex/L,y:-ey/L};}   // cascade: shove away from the enemy mass
+    let cur=u.hex;
+    if(dir)for(let s=0;s<2;s++){const n=stepDir(cur,dir.x,dir.y,u,false);if(n<0)break;cur=n;}   // up to 2 hexes along the hit
+    if(cur===u.hex){const n=stepDir(u.hex,dir?dir.x:0,dir?dir.y:0,u,true);if(n>=0)cur=n;}   // blocked straight back -> at least topple off the captured tile if anywhere is open
+    if(cur!==u.hex){u.hex=cur;if(cells[cur].count<1){cells[cur].owner=u.team;cells[cur].count=1;}fx.push({x:centers[cur].x,y:centers[cur].y,t:Date.now()});}});
+  impactDir.clear();
+}
 function checkKills(){
   const adjU=(a,b)=>{for(const ha of unitHexes(a))for(const hb of unitHexes(b))if(adj[ha].includes(hb))return true;return false;};
   const threat=new Set();
   const enemyCell=(h,team)=>{const c=cells[h];return c.owner!=null&&allyOf(c.owner)!==allyOf(team)&&c.count>0;};
   units.forEach((u,i)=>{if(!u.alive)return;const hexes=unitHexes(u);
-    const captured=hexes.some(h=>enemyCell(h,u.team));
-    // hemmed: every OPEN (non-wall) neighbour is enemy-held — walls/columns count as a sealed side, so "surrounded except a wall" = surrounded
+    // SURROUND-ONLY: a direct hit no longer kills — it bumps the unit aside (see applyBumps). You fall only when every OPEN side is enemy-held; walls/voids are skipped, so they count as a sealed side ("ringed by enemies + walls" = surrounded).
     let openN=0,enemyN=0;for(const h of hexes)for(const k of adj[h]){if(hexes.includes(k)||cells[k].isVoid)continue;openN++;if(enemyCell(k,u.team))enemyN++;}
-    if(captured||(openN>0&&enemyN===openN))threat.add(i);});
+    if(openN>0&&enemyN===openN)threat.add(i);});
   // cohesion: a captured unit (incl. a Shield) survives if an adjacent ally is NOT also captured — the whole connected structure must be surrounded at once to fall
   const dead=[];
   threat.forEach(i=>{const u=units[i];let saved=false;
@@ -404,6 +462,7 @@ function checkFlag(){
 }
 function afterAction(cost=1){
   busy=false;
+  applyBumps();
   if(checkFlag())return;
   if(checkKills())return;
   S.ap-=cost;renderScore();renderAP();
