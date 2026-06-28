@@ -65,17 +65,17 @@
   <details class="help">
     <summary>How to play</summary>
     <ul>
-      <li><b>You command a 4-unit squad:</b> a <b>Sniper</b>, <b>Shotgun</b>, <b>Burst trooper</b>, and a <b>Shield</b> — a mobile wall that <b>can't fire</b> but <b>blocks shots</b> (move it to body-block for your squad). Each turn = <b>3 actions</b>. Rules of engagement: <b>shoot first, then move</b> (once you move, shooting's done for the turn), <b>each unit fires at most once</b>, <b>no more than two units fire</b>, and <b>you must move at least once</b> — your repositioning sets up next turn.</li>
+      <li><b>You command a 4-unit squad:</b> a <b>Sniper</b>, <b>Shotgun</b>, <b>Burst trooper</b>, and a <b>Shield</b> — a mobile wall that <b>can't fire</b> but <b>blocks shots</b> (move it to body-block for your squad). Each turn = <b>3 actions</b> (bump it up in the controls). <b>Every action is a shot OR a move — your choice; nothing is forced.</b> Spend the whole turn firing without moving a muscle if you like. <b>Shoot first, then move</b> (once you move, shooting's done for the turn). Each unit fires <b>once per turn — except the Burst</b>, which fires a single puck you can <b>re-fire every action</b> to lay a trail.</li>
       <li><b>Tap a unit to select it</b> (it lights up). Then <b>drag back from it and release</b> to fire its weapon, or <b>tap a glowing hex</b> to step it there.</li>
-      <li><b>Each weapon hits differently:</b> <b>Sniper</b> = one bolt, no splash, drops a heavy <b>5</b> on the hex it lands. <b>Shotgun</b> = a spray of <b>3</b> light pucks. <b>Burst</b> = <b>2</b> pucks with a bit more splash. (Tuned so a kill takes a few turns of setup, not one shot.)</li>
+      <li><b>Each weapon hits differently:</b> <b>Sniper</b> = one bolt, no splash, drops a heavy <b>5</b> on the hex it lands (one shot/turn). <b>Shotgun</b> = a spray of <b>3</b> light pucks (one shot/turn). <b>Burst</b> = a <b>single</b> puck you can <b>re-fire every action</b> — pull back again and again to <b>lay down a path</b> of your color to walk on (and a handy counter to a dominating team). Drag back &amp; release to fire; hold to tighten aim.</li>
       <li><b>Pucks glide like air hockey</b>, bank off walls and the rim, and where each stops it <b>paints orbs</b> (your color builds 2×, enemy ground chips at half). A hex at full brightness <b>overloads</b> and <b>bursts</b> into its neighbors — chains ripple out.</li>
       <li><b>Barriers vary (the immovables are monochrome so they never clash with team colors):</b> <b style="color:#eef2f8">white rubber</b> caroms hot, <b style="color:#aab4c6">dark stone</b> deflects, and <b style="color:#b9deff">black insulator</b> (icy) <b>contains chain reactions</b> — set up near it to keep blasts from spreading. Your spent pucks also stay as <b>sandbag</b> bumpers till you fire again. The rim <b>speeds you up</b> — long shots want a bank.</li>
       <li><b>Watch the chain:</b> a <b style="color:#ffea96">✸ golden flash</b> marks where each cascade <b>ignites</b>, and balls fly out to every hex it feeds. Take the fortified <b>center bunker</b> and run the <b>⚑ flag</b> back to your <b>HOME</b> to win.</li>
-      <li><b>Kill by explosion only.</b> Build a chain that <b>bursts onto an enemy unit's hex</b> to take it out — a stray puck won't do it. <b>Wipe the enemy squad to win.</b></li>
+      <li><b>Kill by surrounding.</b> A direct hit doesn't kill — it <b>knocks a unit ~2 hexes</b> the way it was struck. A unit falls only when it's <b>ringed in</b> with no open hex to be knocked into (walls count as sealed sides). <b>Wipe the enemy squad to win.</b></li>
       <li><b>Carpool (toggle).</b> Flip <b style="color:#f5c85a">🚗 Carpool</b> on and, when your units are bunched into a connected clump, the squad-move directions glow <b style="color:#f5c85a">gold</b> — tap one to <b>slide the whole clump one hex together for a single action</b>. Leave it off (default) to move units one at a time and <b>de-clump</b> normally.</li>
       <li><b>Stick together — cohesion.</b> A unit caught in a blast <b>survives if a friendly unit is right beside it</b> and not also hit; to kill connected units you must <b>surround the whole clump at once</b>. Every squad also <b>starts behind a barrier</b>, so you'll bank a shot or maneuver to get an angle. Staying tight (and behind your Shield) is real defense.</li>
     </ul>
-    <p style="color:#8e9ab8;font-size:12px">v2.4 — surround-only kills: a direct hit now <b>bumps</b> a unit aside, you fall only when ringed in (walls count as sealed sides). Shield costs <b>1 action</b>, starts in midfield, and <b>pivots when you pull one end</b> (or tap to step). Monochrome immovables. A hit <b>knocks you ~2 hexes the way you were struck</b> (no kill). Faceted rim bounces off angled edges and no longer swallows pucks in the gutter. <b>Carpool:</b> a connected clump slides as one for 1 action (gold hexes).</p>
+    <p style="color:#8e9ab8;font-size:12px">v2.5 — movement is optional (spend every action firing if you want; shoot-then-move still applies). Burst is now a single-puck path-layer you re-fire each action. No 2-shot cap — your action budget is the cap. · v2.4 — surround-only kills: a direct hit now <b>bumps</b> a unit aside, you fall only when ringed in (walls count as sealed sides). Shield costs <b>1 action</b>, starts in midfield, and <b>pivots when you pull one end</b> (or tap to step). Monochrome immovables. A hit <b>knocks you ~2 hexes the way you were struck</b> (no kill). Faceted rim bounces off angled edges and no longer swallows pucks in the gutter. <b>Carpool:</b> a connected clump slides as one for 1 action (gold hexes).</p>
   </details>
   <footer>Pick a unit, pull back, bank it — and blow them off the board.</footer>
 </div>
@@ -93,7 +93,7 @@ const SPREADW=1.65, SPREADT=0.42;                                 // spread mult
 const WEAP={
   sniper:{key:'sniper',label:'Sniper', n:1, spread:0,    powmul:1.05, val:5, splash:0.0},
   shotgun:{key:'shotgun',label:'Shotgun',n:3, spread:0.32, powmul:0.7,  val:2, splash:0.6},
-  burst:{key:'burst',label:'Burst',    n:2, spread:0.07, powmul:1.0,  val:3, splash:0.95}
+  burst:{key:'burst',label:'Burst',    n:1, spread:0,    powmul:1.0,  val:3, splash:0.25, repeat:true}   // path-layer: a single puck you can re-fire every action to lay a walkable trail
 };
 const SQUAD=['sniper','shotgun','burst','shield'];   // shield = mobile wall, can't fire
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
@@ -222,12 +222,12 @@ function unitReach(ui){const u=units[ui],out=new Set(),shield=u.type==='shield';
     const o=cells[k].owner;if(o!=null&&allyOf(o)!==allyOf(u.team)&&cells[k].count>0)continue;
     if(ua&&ua!==u)continue;out.add(k);}
   return out;}
-function statusTurn(){const u=S.sel!=null?units[S.sel]:null,mm=!S.moved&&anyMoveFor(S.current),shots=S.fired?S.fired.size:0;
+function statusTurn(){const u=S.sel!=null?units[S.sel]:null;
   const lab=u?(u.type==='shield'?'Shield (wall)':WEAP[u.type].label+(S.fired.has(S.sel)?' — fired':'')):'';
   let flagTag='';
   if(flag){if(flag.carrier!=null&&units[flag.carrier]&&units[flag.carrier].alive){const ct=units[flag.carrier].team;flagTag=`<b style="color:${COLORS[ct].c}">⚑ ${COLORS[ct].n} carries the flag</b> — reach HOME to win · `;}
     else flagTag=`<b style="color:#ffd24a">⚑ flag at center</b> — step on it to grab · `;}
-  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+flagTag+(mm?`<b>one move required.</b> `:``)+`shots ${shots}/2 · `+(u?`<b>${lab}</b>: ${u.type==='shield'?'pull one end to <b>pivot</b> it, or tap a glowing hex to step (1 action) — blocks every shot, shoves enemies; falls only if your whole connected line is surrounded':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a hex to move'+(carpoolMode?' — <b style="color:#f5c85a">gold</b> hexes slide the whole connected squad one step (1 action)':'. Turn on <b style="color:#f5c85a">🚗 Carpool</b> to move a bunched squad as one')}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
+  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+flagTag+(u?`<b>${lab}</b>: ${u.type==='shield'?'pull one end to <b>pivot</b> it, or tap a glowing hex to step (1 action) — blocks every shot, shoves enemies; falls only if your whole connected line is surrounded':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a hex to move'+(carpoolMode?' — <b style="color:#f5c85a">gold</b> hexes slide the whole connected squad one step (1 action)':'. Turn on <b style="color:#f5c85a">🚗 Carpool</b> to move a bunched squad as one')}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
 function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){const col=COLORS[p].c,chip=document.createElement('div'),al=aliveUnits(p).length;
   chip.className='pchip'+(p===S.current&&!S.over?' cur':'')+(al===0?' dead':'');chip.style.color=col;chip.style.borderColor=col+'66';chip.style.background=col+'18';
   chip.style.boxShadow=(p===S.current&&!S.over)?`0 0 0 1.5px ${col},0 0 16px -4px ${col}`:'none';
@@ -370,15 +370,14 @@ cv.addEventListener('pointerup',e=>{if(!down){return;}const startPt=down;const u
     if(hex>=0&&reachSet.has(hex)&&S.sel!=null){doMove(hex);return;}}
 });
 document.getElementById('pass').addEventListener('click',()=>{if(!S||S.over||busy||replaying||!isHuman(S.current))return;
-  if(!S.moved&&anyMoveFor(S.current)){status.innerHTML=`<b>You must move a unit this turn.</b> Tap a unit, then a glowing hex.`;return;}
-  endTurn();});
+  endTurn();});   // movement is optional — you may spend every action firing (or end early)
 function aimSteadyMs(){const c=AIMCLOCK[settings.clock]||1500;return settings.clock==='off'?1600:c*0.85;}
 function aimHoldT(){return (pull&&pullStart)?clamp((performance.now()-pullStart)/aimSteadyMs(),0,1):0;}
 function curSpreadMul(){return SPREADW+(SPREADT-SPREADW)*aimHoldT();}
 function firePull(pp,sm){const u=S.sel!=null?units[S.sel]:null;if(!u)return;
   if(u.type==='shield'){status.innerHTML=`<b>The Shield can't fire</b> — it blocks shots. Move it (tap a glowing hex) to body-block.`;return;}
-  if(S.fired.has(S.sel)){status.innerHTML=`<b>${WEAP[u.type].label} already fired</b> this turn — pick another unit or move.`;return;}
-  if(S.fired.size>=2){status.innerHTML=`<b>Only two units may fire a turn.</b> Use remaining actions to move (tap a glowing hex).`;return;}
+  if(S.fired.has(S.sel)&&!WEAP[u.type].repeat){status.innerHTML=`<b>${WEAP[u.type].label} already fired</b> this turn — pick another unit, fire the Burst again, or move.`;return;}
+  if(S.ap<=0){statusTurn();return;}
   if(S.moved){status.innerHTML=`<b>Shoot first, then move.</b> Once you've moved, shooting is done for the turn — move again or end turn.`;return;}
   const ce=centers[u.hex],dx=ce.x-pp.x,dy=ce.y-pp.y,m=Math.hypot(dx,dy);
   if(m<12){statusTurn();return;}
@@ -489,7 +488,7 @@ function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn
   const myCarrier=(flag&&flag.carrier!=null&&units[flag.carrier].alive&&units[flag.carrier].team===me)?units[flag.carrier]:null;
   const enemyCarrier=(flag&&flag.carrier!=null&&units[flag.carrier].alive&&allyOf(units[flag.carrier].team)!==allyOf(me))?units[flag.carrier]:null;
   if(enemyCarrier)et=enemyCarrier;
-  const canFire=u=>u.type!=='shield'&&!S.fired.has(units.indexOf(u))&&S.fired.size<2;
+  const canFire=u=>u.type!=='shield'&&(WEAP[u.type].repeat||!S.fired.has(units.indexOf(u)));   // each unit once, but the Burst may re-fire; action budget is the real cap
   // SHOOT FIRST — all firing happens before any move (shoot-then-move)
   if(!S.moved&&et){const ring=new Set();for(const th of unitHexes(et))for(const n of adj[th])ring.add(n);
     const ownedRing=[...ring].filter(n=>!cells[n].isVoid&&cells[n].owner!=null&&allyOf(cells[n].owner)===allyOf(me)&&cells[n].count>0).length;
