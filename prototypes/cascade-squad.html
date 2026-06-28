@@ -41,11 +41,12 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>CASCADE · SQUAD</h1><span class="tag">5-unit squad · pull back &amp; fire · detonate the enemy</span></header>
+  <header class="top"><h1>CASCADE · SQUAD</h1><span class="tag">pick your squad · pull back &amp; fire · detonate the enemy</span></header>
   <div class="controls">
     <div class="group"><label>Format</label><div class="seg" data-group="format"><button data-v="1v1">1v1</button><button data-v="3-ffa">3 FFA</button><button data-v="4-ffa">4 FFA</button><button data-v="6-ffa">6 FFA</button><button data-v="3v3">3v3</button><button data-v="2v2v2">2v2v2</button></div></div>
     <div class="group"><label>Board</label><div class="seg" data-group="board"><button data-v="7">M</button><button data-v="9">L</button><button data-v="11">XL</button></div></div>
-    <div class="group"><label>Actions</label><div class="seg" data-group="actions"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div></div>
+    <div class="group"><label>Actions</label><div class="seg" data-group="actions"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button><button data-v="7">7</button><button data-v="9">9</button></div></div>
+    <div class="group"><label>Squad</label><div class="seg" data-group="squad"><button data-v="standard">Standard</button><button data-v="tommies">3× Tommy</button><button data-v="heavy">2× Shotgun</button><button data-v="big">Big (6)</button><button data-v="snipers">2× Sniper</button><button data-v="wall">2× Shield</button><button data-v="army">Army (8)</button></div></div>
     <div class="group"><label>Walls</label><div class="seg" data-group="walls"><button data-v="0">0</button><button data-v="6">6</button><button data-v="10">10</button><button data-v="14">14</button><button data-v="20">20</button></div></div>
     <div class="group"><label>Glide</label><div class="seg" data-group="glide"><button data-v="grip">Grip</button><button data-v="slick">Slick</button><button data-v="ice">Ice</button></div></div>
     <div class="group"><label>Bounce</label><div class="seg" data-group="bounce"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
@@ -97,7 +98,15 @@ const WEAP={
   shotgun:{key:'shotgun',label:'Shotgun',n:3, spread:0.32, powmul:0.7,  val:2, splash:0.6},
   burst:{key:'burst',label:'Burst',    n:5, spread:0.18, powmul:0.92, val:2, splash:0.18, stagger:9, hexstep:1, fr:0.92, maxlife:80}   // Tommy-gun / flamethrower: ONE pull sprays five small pucks that decay fast & slide little; pull HARDER for a longer reach (scales with power), and each puck stops ~one hex farther than the last so the trail steps outward by a hex
 };
-const SQUAD=['sniper','shotgun','burst','burst','shield'];   // two Tommy-gun troopers; shield = mobile wall, can't fire
+const SQUADS={   // selectable loadouts; shield = mobile wall, can't fire
+  standard:['sniper','shotgun','burst','burst','shield'],          // the default 5-unit mix
+  tommies:['sniper','burst','burst','burst','shield'],             // triple Tommy gun — trail-layers
+  heavy:['sniper','shotgun','shotgun','burst','burst','shield'],   // 6 units, two shotguns
+  big:['sniper','shotgun','burst','burst','burst','shield'],       // 6 units, three Tommy guns
+  snipers:['sniper','sniper','shotgun','burst','shield'],          // twin snipers
+  wall:['sniper','shotgun','burst','burst','shield','shield'],     // two Shields — fortress play
+  army:['sniper','sniper','shotgun','shotgun','burst','burst','burst','shield']   // 8-unit experimental horde
+};
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 let N=6, HEXR=30;
 
@@ -134,7 +143,7 @@ function depositShot(hex,owner,V){const c=cells[hex];if(c.isVoid||V<=0)return;
   else{c.count-=V;if(c.count<=0){const over=-c.count;c.owner=owner;c.count=Math.max(1,over);}}}
 function postDeposit(n,me,V){const c=cells[n];if(c.owner==null||c.count<=0)return{owner:me,count:V};if(c.owner===me)return{owner:me,count:c.count+2*V};const nc=c.count-V;return nc<=0?{owner:me,count:Math.max(1,-nc)}:{owner:c.owner,count:nc};}
 
-let settings={format:'1v1',players:2,board:9,actions:3,walls:10,glide:'slick',bounce:'on',shootmove:'off',clock:'chill',seats:[false,true,false,false,false,false]};
+let settings={format:'1v1',players:2,board:9,actions:3,walls:10,glide:'slick',bounce:'on',shootmove:'off',squad:'standard',clock:'chill',seats:[false,true,false,false,false,false]};
 let S=null,units=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,pull=null,pullStart=0,reachSet=new Set(),busy=false,gen=0;
 let impactDir=new Map();   // hex -> {x,y} unit vector of the hit that captured it, so knockback goes the way you were struck
 let flag=null,spent=[],homes=[],orbs=[],coordsG=[],ignite=[];
@@ -157,7 +166,7 @@ function anyMoveFor(team){return aliveUnits(team).some(u=>{const i=units.indexOf
 
 function newGame(){
   settings.players=(FORMATS[settings.format]||FORMATS['1v1']).np;
-  N=settings.board;FR=GLIDE[settings.glide]||GLIDE.slick;const coords=layout();coordsG=coords;const np=settings.players;
+  N=settings.board;FR=GLIDE[settings.glide]||GLIDE.slick;const coords=layout();coordsG=coords;const np=settings.players;const SQUAD=SQUADS[settings.squad]||SQUADS.standard;
   cells=coords.map(()=>({owner:null,count:0,isVoid:false,wtype:0}));
   units=[];
   for(let t=0;t<np;t++){const ang=Math.PI/2+2*Math.PI*t/np;const bx=boardCx+Math.cos(ang)*boardRad*0.8,by=boardCy+Math.sin(ang)*boardRad*0.8;
@@ -165,7 +174,7 @@ function newGame(){
     for(let u=0;u<SQUAD.length;u++){
       let hx=SQUAD[u]==='shield'
         ? nearestHex(bx+(boardCx-bx)*0.36,by+(boardCy-by)*0.36)   // Shield starts advanced toward midfield, detached from the squad & off the cover wall
-        : nearestHex(bx+(u-1.5)*HEXR*1.45*Math.cos(ang+1.57),by+(u-1.5)*HEXR*1.45*Math.sin(ang+1.57));
+        : nearestHex(bx+(u-(SQUAD.length-1)/2)*HEXR*1.32*Math.cos(ang+1.57),by+(u-(SQUAD.length-1)/2)*HEXR*1.32*Math.sin(ang+1.57));
       let g=0;while((used.includes(hx)||occ(hx))&&g++<40){const nb=adj[hx];hx=nb[(Math.random()*nb.length)|0];}
       const unit={team:t,type:SQUAD[u],hex:hx,alive:true};
       if(SQUAD[u]==='shield'){let h2=adj[hx].find(n=>!cells[n].isVoid&&!used.includes(n)&&!occ(n));if(h2==null)h2=adj[hx].find(n=>!cells[n].isVoid)||adj[hx][0];unit.hex2=h2;used.push(h2);cells[h2].owner=t;cells[h2].count=2;}
