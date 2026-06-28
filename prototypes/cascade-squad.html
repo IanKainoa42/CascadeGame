@@ -93,7 +93,7 @@ const SPREADW=1.65, SPREADT=0.42;                                 // spread mult
 const WEAP={
   sniper:{key:'sniper',label:'Sniper', n:1, spread:0,    powmul:1.05, val:5, splash:0.0},
   shotgun:{key:'shotgun',label:'Shotgun',n:3, spread:0.32, powmul:0.7,  val:2, splash:0.6},
-  burst:{key:'burst',label:'Burst',    n:5, spread:0.18, powmul:0.92, val:2, splash:0.18, stagger:9, ramp:0.07, fr:0.92, maxlife:30}   // Tommy-gun / flamethrower: ONE pull sprays five small pucks that decay fast and slide little; pull HARDER for a longer reach — reach & lifespan both scale with power
+  burst:{key:'burst',label:'Burst',    n:5, spread:0.18, powmul:0.92, val:2, splash:0.18, stagger:9, hexstep:1, fr:0.92, maxlife:80}   // Tommy-gun / flamethrower: ONE pull sprays five small pucks that decay fast & slide little; pull HARDER for a longer reach (scales with power), and each puck stops ~one hex farther than the last so the trail steps outward by a hex
 };
 const SQUAD=['sniper','shotgun','burst','burst','shield'];   // two Tommy-gun troopers; shield = mobile wall, can't fire
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
@@ -384,8 +384,9 @@ function firePull(pp,sm){const u=S.sel!=null?units[S.sel]:null;if(!u)return;
   if(m<12){statusTurn();return;}
   fireUnit(u,Math.atan2(dy,dx),clamp(m/MAXPULL,0.05,1),sm!=null?sm:curSpreadMul());}
 function fireUnit(u,aim,power,sprMul=1){busy=true;reachSet=new Set();spent=spent.filter(s=>s.team!==u.team||s.stamp===S.turns);volleyId++;S.fired.add(units.indexOf(u));const ce=centers[u.hex],w=WEAP[u.type],vid=volleyId,bturn=S.turns;proj=[];
-  for(let s=0;s<w.n;s++){const a=aim+(w.stagger?(Math.random()-.5)*w.spread*2:(s-(w.n-1)/2)*w.spread*sprMul)+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul*(w.ramp?1+s*w.ramp:1);   // ramp: each staggered puck launches a touch harder than the last so it reaches a little further, laying more path
-    proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false,vid,bturn,fromHex:u.hex,wait:w.stagger?s*w.stagger:0,fr:w.fr||null,maxlife:w.maxlife?Math.round(w.maxlife*(0.45+power*1.4)):0,bs:!!w.stagger});}}   // lifespan scales with pull power: a soft pull snuffs out quick & close, a hard pull reaches   // stagger = machine-gun: each puck waits a few frames so they spray one after another
+  const hstep=w.hexstep?Math.sqrt(3)*HEXR*(1-(w.fr||FR))/(w.fr||FR):0;   // launch-speed bump that adds ~one hex of friction stopping-distance per puck
+  for(let s=0;s<w.n;s++){const a=aim+(w.stagger?(Math.random()-.5)*w.spread*2:(s-(w.n-1)/2)*w.spread*sprMul)+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul+s*hstep*w.hexstep;   // each staggered puck stops ~hexstep hexes farther than the last, stepping the trail outward by a hex
+    proj.push({x:ce.x,y:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,life:0,trail:[],done:false,vid,bturn,fromHex:u.hex,wait:w.stagger?s*w.stagger:0,fr:w.fr||null,maxlife:w.maxlife||0,bs:!!w.stagger});}}   // reach scales with pull power (launch speed); each puck stops ~one hex past the last; maxlife is a generous safety cap, friction is what makes the flame die   // stagger = machine-gun: each puck waits a few frames so they spray one after another
 function doMove(hex){const u=units[S.sel];
   if(u.type==='shield'){if(S.ap<1){statusTurn();return;}
     const pushed=unitAt(hex);
