@@ -20,6 +20,7 @@
   .seg button+button{border-left:1px solid var(--line)}.seg button.active{background:linear-gradient(180deg,#243152,#1a2440);color:#fff;font-weight:600}
   .btn{appearance:none;border:0;border-radius:9px;cursor:pointer;color:#06121f;font:inherit;font-weight:700;font-size:13px;padding:8px 14px;background:linear-gradient(180deg,#5ee0f0,#22d3ee)}
   .btn.ghost{background:var(--panel2);color:#cfe0ff;border:1px solid var(--line)}
+  .btn.ghost.active{background:linear-gradient(180deg,#f5c85a,#e0a93d);color:#2a1c06;border-color:#f5c85a}
   .players{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
   .pchip{display:flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13px;border:1px solid transparent}
   .pchip .pdot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 8px currentColor}.pchip.cur{font-weight:700}.pchip.dead{opacity:.3;text-decoration:line-through}.pchip .you{font-size:10px;opacity:.7}
@@ -57,6 +58,7 @@
   </div>
   <div class="barrow">
     <div class="apwrap"><span class="aplab">Actions</span><span class="ap" id="apdots"></span></div>
+    <button class="btn ghost" id="carpool">🚗 Carpool: Off</button>
     <button class="btn ghost" id="pass">End turn</button>
   </div>
   <div class="status" id="status"></div>
@@ -70,7 +72,7 @@
       <li><b>Barriers vary (the immovables are monochrome so they never clash with team colors):</b> <b style="color:#eef2f8">white rubber</b> caroms hot, <b style="color:#aab4c6">dark stone</b> deflects, and <b style="color:#b9deff">black insulator</b> (icy) <b>contains chain reactions</b> — set up near it to keep blasts from spreading. Your spent pucks also stay as <b>sandbag</b> bumpers till you fire again. The rim <b>speeds you up</b> — long shots want a bank.</li>
       <li><b>Watch the chain:</b> a <b style="color:#ffea96">✸ golden flash</b> marks where each cascade <b>ignites</b>, and balls fly out to every hex it feeds. Take the fortified <b>center bunker</b> and run the <b>⚑ flag</b> back to your <b>HOME</b> to win.</li>
       <li><b>Kill by explosion only.</b> Build a chain that <b>bursts onto an enemy unit's hex</b> to take it out — a stray puck won't do it. <b>Wipe the enemy squad to win.</b></li>
-      <li><b>Carpool.</b> When your units are bunched into a connected clump, the squad-move directions glow <b style="color:#f5c85a">gold</b> — tap one to <b>slide the whole clump one hex together for a single action</b>, so a tight formation repositions cheaply.</li>
+      <li><b>Carpool (toggle).</b> Flip <b style="color:#f5c85a">🚗 Carpool</b> on and, when your units are bunched into a connected clump, the squad-move directions glow <b style="color:#f5c85a">gold</b> — tap one to <b>slide the whole clump one hex together for a single action</b>. Leave it off (default) to move units one at a time and <b>de-clump</b> normally.</li>
       <li><b>Stick together — cohesion.</b> A unit caught in a blast <b>survives if a friendly unit is right beside it</b> and not also hit; to kill connected units you must <b>surround the whole clump at once</b>. Every squad also <b>starts behind a barrier</b>, so you'll bank a shot or maneuver to get an angle. Staying tight (and behind your Shield) is real defense.</li>
     </ul>
     <p style="color:#8e9ab8;font-size:12px">v2.4 — surround-only kills: a direct hit now <b>bumps</b> a unit aside, you fall only when ringed in (walls count as sealed sides). Shield costs <b>1 action</b>, starts in midfield, and <b>pivots when you pull one end</b> (or tap to step). Monochrome immovables. A hit <b>knocks you ~2 hexes the way you were struck</b> (no kill). Faceted rim bounces off angled edges and no longer swallows pucks in the gutter. <b>Carpool:</b> a connected clump slides as one for 1 action (gold hexes).</p>
@@ -134,7 +136,7 @@ let settings={format:'1v1',players:2,board:9,actions:3,walls:10,glide:'slick',cl
 let S=null,units=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,pull=null,pullStart=0,reachSet=new Set(),busy=false,gen=0;
 let impactDir=new Map();   // hex -> {x,y} unit vector of the hit that captured it, so knockback goes the way you were struck
 let flag=null,spent=[],homes=[],orbs=[],coordsG=[],ignite=[];
-let carpoolSet=new Set(),groupMoves=new Map();   // carpool: a connected ally clump can shift as one for 1 action — carpoolSet = glow hexes, groupMoves: targetHex -> {dest}
+let carpoolSet=new Set(),groupMoves=new Map(),carpoolMode=false;   // carpool: a connected ally clump can shift as one for 1 action — OFF by default so single moves (de-clumping) always work. carpoolSet=glow hexes, groupMoves: targetHex -> {dest}
 let replayFrames=[],replaying=false,replayLast=0,volleyId=0;
 const isHuman=t=>t===0||(S&&!S.ai[t]);
 function aliveUnits(team){return units.filter(u=>u.team===team&&u.alive);}
@@ -194,7 +196,7 @@ function beginTurn(){
   else{refreshReach();statusTurn();}
 }
 function refreshReach(){reachSet=S.sel!=null?unitReach(S.sel):new Set();carpoolSet=new Set();groupMoves=new Map();
-  if(S.sel!=null){const grp=connectedGroup(S.sel);
+  if(S.sel!=null&&carpoolMode){const grp=connectedGroup(S.sel);
     if(grp.size>=2){const u=units[S.sel];for(const[dq,dr]of DIRS){const dest=groupShift(grp,dq,dr);if(!dest)continue;const t=hexShift(u.hex,dq,dr);if(t>=0){reachSet.add(t);carpoolSet.add(t);groupMoves.set(t,{dest});}}}}}
 function connectedGroup(ui){const u0=units[ui],group=new Set([ui]);let grew=true;   // every alive same-alliance unit reachable through an adjacency chain from ui
   while(grew){grew=false;units.forEach((u,j)=>{if(group.has(j)||!u.alive||allyOf(u.team)!==allyOf(u0.team))return;for(const g of group){if(unitsAdj(units[g],u)){group.add(j);grew=true;break;}}});}
@@ -225,7 +227,7 @@ function statusTurn(){const u=S.sel!=null?units[S.sel]:null,mm=!S.moved&&anyMove
   let flagTag='';
   if(flag){if(flag.carrier!=null&&units[flag.carrier]&&units[flag.carrier].alive){const ct=units[flag.carrier].team;flagTag=`<b style="color:${COLORS[ct].c}">⚑ ${COLORS[ct].n} carries the flag</b> — reach HOME to win · `;}
     else flagTag=`<b style="color:#ffd24a">⚑ flag at center</b> — step on it to grab · `;}
-  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+flagTag+(mm?`<b>one move required.</b> `:``)+`shots ${shots}/2 · `+(u?`<b>${lab}</b>: ${u.type==='shield'?'pull one end to <b>pivot</b> it, or tap a glowing hex to step (1 action) — blocks every shot, shoves enemies; falls only if your whole connected line is surrounded':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a cyan hex to move; tap a <b style="color:#f5c85a">gold</b> hex to carpool the whole connected squad one step (1 action)'}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
+  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+flagTag+(mm?`<b>one move required.</b> `:``)+`shots ${shots}/2 · `+(u?`<b>${lab}</b>: ${u.type==='shield'?'pull one end to <b>pivot</b> it, or tap a glowing hex to step (1 action) — blocks every shot, shoves enemies; falls only if your whole connected line is surrounded':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a hex to move'+(carpoolMode?' — <b style="color:#f5c85a">gold</b> hexes slide the whole connected squad one step (1 action)':'. Turn on <b style="color:#f5c85a">🚗 Carpool</b> to move a bunched squad as one')}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
 function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){const col=COLORS[p].c,chip=document.createElement('div'),al=aliveUnits(p).length;
   chip.className='pchip'+(p===S.current&&!S.over?' cur':'')+(al===0?' dead':'');chip.style.color=col;chip.style.borderColor=col+'66';chip.style.background=col+'18';
   chip.style.boxShadow=(p===S.current&&!S.over)?`0 0 0 1.5px ${col},0 0 16px -4px ${col}`:'none';
@@ -517,6 +519,10 @@ function renderSeats(){const host=document.getElementById('seats');host.innerHTM
   const s=document.createElement('div');s.style.cssText='border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;display:flex;gap:6px;align-items:center';
   const paint=()=>{s.innerHTML=`<span style="width:9px;height:9px;border-radius:50%;background:${COLORS[p].c}"></span><b>${COLORS[p].n}</b><span style="color:var(--muted)">${settings.seats[p]?'AI':'Human'}</span>`;};paint();
   s.addEventListener('click',()=>{settings.seats[p]=!settings.seats[p];paint();if(S&&p<S.players){S.ai[p]=settings.seats[p];renderScore();if(!busy&&!S.over&&S.ai[S.current])scheduleAI();else if(!busy&&!S.over&&!S.ai[S.current])beginTurn();}});host.appendChild(s);}}
+const carpoolBtn=document.getElementById('carpool');
+function paintCarpoolBtn(){carpoolBtn.textContent=`🚗 Carpool: ${carpoolMode?'On':'Off'}`;carpoolBtn.classList.toggle('active',carpoolMode);}
+carpoolBtn.addEventListener('click',()=>{carpoolMode=!carpoolMode;paintCarpoolBtn();if(S&&!busy&&!S.over&&isHuman(S.current)){refreshReach();statusTurn();}});
+paintCarpoolBtn();
 document.getElementById('newGame').addEventListener('click',newGame);
 document.getElementById('bannerBtn').addEventListener('click',newGame);
 renderSeats();newGame();requestAnimationFrame(loop);
