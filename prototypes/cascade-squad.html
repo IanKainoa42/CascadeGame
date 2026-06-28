@@ -49,6 +49,7 @@
     <div class="group"><label>Walls</label><div class="seg" data-group="walls"><button data-v="0">0</button><button data-v="6">6</button><button data-v="10">10</button><button data-v="14">14</button><button data-v="20">20</button></div></div>
     <div class="group"><label>Glide</label><div class="seg" data-group="glide"><button data-v="grip">Grip</button><button data-v="slick">Slick</button><button data-v="ice">Ice</button></div></div>
     <div class="group"><label>Bounce</label><div class="seg" data-group="bounce"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+    <div class="group"><label>Shoot→Move</label><div class="seg" data-group="shootmove"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
     <div class="group"><label>Aim clock</label><div class="seg" data-group="clock"><button data-v="off">Off</button><button data-v="chill">Chill</button><button data-v="normal">Normal</button><button data-v="snappy">Snappy</button></div></div>
     <div class="group"><label>Seats</label><div id="seats"></div></div>
     <button class="btn" id="newGame">New game</button>
@@ -66,7 +67,7 @@
   <details class="help">
     <summary>How to play</summary>
     <ul>
-      <li><b>You command a 5-unit squad:</b> a <b>Sniper</b>, <b>Shotgun</b>, <b>two Burst troopers</b>, and a <b>Shield</b> — a mobile wall that <b>can't fire</b> but <b>blocks shots</b> (move it to body-block for your squad). Each turn = <b>3 actions</b> (bump it up in the controls). <b>Every action is a shot OR a move — your choice; nothing is forced.</b> Spend the whole turn firing without moving a muscle if you like. <b>Shoot first, then move</b> (once you move, shooting's done for the turn). Each unit fires <b>once per turn</b>. The <b>Burst</b> is a <b>Tommy gun</b>: one pull <b>sprays five pucks</b> in rapid succession (one action) — a moving trail of your color.</li>
+      <li><b>You command a 5-unit squad:</b> a <b>Sniper</b>, <b>Shotgun</b>, <b>two Burst troopers</b>, and a <b>Shield</b> — a mobile wall that <b>can't fire</b> but <b>blocks shots</b> (move it to body-block for your squad). Each turn = <b>3 actions</b> (bump it up in the controls). <b>Every action is a shot OR a move — your choice; nothing is forced.</b> Spend the whole turn firing without moving a muscle if you like, mix shots and moves in any order. Each unit fires <b>once per turn</b>. (Old-schoolers can flip <b>Shoot→Move: On</b> to bring back the shoot-first-then-move restriction.) The <b>Burst</b> is a <b>Tommy gun</b>: one pull <b>sprays five pucks</b> in rapid succession (one action) — a moving trail of your color.</li>
       <li><b>Tap a unit to select it</b> (it lights up). Then <b>drag back from it and release</b> to fire its weapon, or <b>tap a glowing hex</b> to step it there.</li>
       <li><b>Each weapon hits differently:</b> <b>Sniper</b> = one bolt, no splash, drops a heavy <b>5</b> on the hex it lands (one shot/turn). <b>Shotgun</b> = a spray of <b>3</b> light pucks (one shot/turn). <b>Burst</b> = a <b>Tommy-gun spray</b>: one pull rips <b>five single pucks</b> one after another in a spray cone, <b>laying down a path</b> of your color (a handy counter to a dominating team). Drag back &amp; release in the spray direction; hold to tighten aim.</li>
       <li><b>Pucks glide like air hockey</b>, bank off walls and the rim (set <b>Bounce: Off</b> and they <b>splatter on the first in-field wall or body they hit</b> — but the outer <b>perimeter rim always bounces</b>, so a shot keeps caroming in off the edge until it splatters on something, never dying in the gutter), and where each stops it <b>paints orbs</b> (your color builds 2×, enemy ground chips at half). A hex at full brightness <b>overloads</b> and <b>bursts</b> into its neighbors — chains ripple out.</li>
@@ -133,7 +134,7 @@ function depositShot(hex,owner,V){const c=cells[hex];if(c.isVoid||V<=0)return;
   else{c.count-=V;if(c.count<=0){const over=-c.count;c.owner=owner;c.count=Math.max(1,over);}}}
 function postDeposit(n,me,V){const c=cells[n];if(c.owner==null||c.count<=0)return{owner:me,count:V};if(c.owner===me)return{owner:me,count:c.count+2*V};const nc=c.count-V;return nc<=0?{owner:me,count:Math.max(1,-nc)}:{owner:c.owner,count:nc};}
 
-let settings={format:'1v1',players:2,board:9,actions:3,walls:10,glide:'slick',bounce:'on',clock:'chill',seats:[false,true,false,false,false,false]};
+let settings={format:'1v1',players:2,board:9,actions:3,walls:10,glide:'slick',bounce:'on',shootmove:'off',clock:'chill',seats:[false,true,false,false,false,false]};
 let S=null,units=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,pull=null,pullStart=0,reachSet=new Set(),busy=false,gen=0;
 let impactDir=new Map();   // hex -> {x,y} unit vector of the hit that captured it, so knockback goes the way you were struck
 let flag=null,spent=[],homes=[],orbs=[],coordsG=[],ignite=[];
@@ -383,7 +384,7 @@ function firePull(pp,sm){const u=S.sel!=null?units[S.sel]:null;if(!u)return;
   if(u.stun){status.innerHTML=`<b>${WEAP[u.type].label} is stunned</b> by the blast — it can't act this turn. Pick another unit.`;return;}
   if(S.fired.has(S.sel)){status.innerHTML=`<b>${WEAP[u.type].label} already fired</b> this turn — pick another unit or move.`;return;}
   if(S.ap<=0){statusTurn();return;}
-  if(S.moved){status.innerHTML=`<b>Shoot first, then move.</b> Once you've moved, shooting is done for the turn — move again or end turn.`;return;}
+  if(settings.shootmove==='on'&&S.moved){status.innerHTML=`<b>Shoot first, then move.</b> Once you've moved, shooting is done for the turn — move again or end turn.`;return;}
   const ce=centers[u.hex],dx=ce.x-pp.x,dy=ce.y-pp.y,m=Math.hypot(dx,dy);
   if(m<12){statusTurn();return;}
   fireUnit(u,Math.atan2(dy,dx),clamp(m/MAXPULL,0.05,1),sm!=null?sm:curSpreadMul());}
@@ -492,7 +493,7 @@ function afterAction(cost=1){
   else{
     const canFire=u=>u.type!=='shield'&&!u.stun&&!S.fired.has(units.indexOf(u));
     let keep=S.sel!=null&&units[S.sel].alive&&canFire(units[S.sel]);   // the unit that just acted can no longer fire (it's in S.fired) -> hop to another that can
-    if(!keep&&!S.moved){const next=aliveUnits(S.current).find(u=>canFire(u));if(next)S.sel=units.indexOf(next);keep=next!=null;}   // auto-select another trooper that can still fire (only while shooting — once you move, firing's over)
+    if(!keep&&(settings.shootmove!=='on'||!S.moved)){const next=aliveUnits(S.current).find(u=>canFire(u));if(next)S.sel=units.indexOf(next);keep=next!=null;}   // auto-select another trooper that can still fire (with Shoot→Move on, only before you move)
     if(!keep&&(S.sel==null||!units[S.sel].alive)){const mine=aliveUnits(S.current);S.sel=mine.length?units.indexOf(mine[0]):null;}
     refreshReach();statusTurn();}
 }
