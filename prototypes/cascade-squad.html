@@ -71,7 +71,7 @@
       <li><b>Pucks glide like air hockey</b>, bank off walls and the rim, and where each stops it <b>paints orbs</b> (your color builds 2×, enemy ground chips at half). A hex at full brightness <b>overloads</b> and <b>bursts</b> into its neighbors — chains ripple out.</li>
       <li><b>Barriers vary (the immovables are monochrome so they never clash with team colors):</b> <b style="color:#eef2f8">white rubber</b> caroms hot, <b style="color:#aab4c6">dark stone</b> deflects, and <b style="color:#b9deff">black insulator</b> (icy) <b>contains chain reactions</b> — set up near it to keep blasts from spreading. Only your <b>Tommy-gun</b> pucks linger as small <b>sandbag</b> bumpers (till you fire again) — sniper/shotgun shots just paint and vanish. The rim <b>speeds you up</b> — long shots want a bank.</li>
       <li><b>Watch the chain:</b> a <b style="color:#ffea96">✸ golden flash</b> marks where each cascade <b>ignites</b>, and balls fly out to every hex it feeds. Take the fortified <b>center bunker</b> and run the <b>⚑ flag</b> back to your <b>HOME</b> to win.</li>
-      <li><b>Kill by surrounding.</b> A direct hit doesn't kill — it <b>knocks a unit ~2 hexes</b> the way it was struck. A unit falls only when it's <b>ringed in</b> with no open hex to be knocked into (walls count as sealed sides). <b>Wipe the enemy squad to win.</b></li>
+      <li><b>Kill by surrounding.</b> A direct hit doesn't kill — it <b>knocks a unit ~2 hexes</b> the way it was struck. An <b>explosion</b> knocks too — and <b>✦ stuns</b> the victim a full turn (no fire, no move). The knock lands <b>live as the chain ripples</b>, so each wave can fling a unit somewhere new. A unit falls only when it's <b>ringed in</b> with no open hex to be knocked into (walls count as sealed sides). <b>Carry the ⚑ flag onto your HOME hex, or wipe the enemy squad, to win.</b></li>
       <li><b>Carpool (toggle).</b> Flip <b style="color:#f5c85a">🚗 Carpool</b> on and, when your units are bunched into a connected clump, the squad-move directions glow <b style="color:#f5c85a">gold</b> — tap one to <b>slide the whole clump one hex together for a single action</b>. Leave it off (default) to move units one at a time and <b>de-clump</b> normally.</li>
       <li><b>Stick together — cohesion.</b> A unit caught in a blast <b>survives if a friendly unit is right beside it</b> and not also hit; to kill connected units you must <b>surround the whole clump at once</b>. Every squad also <b>starts behind a barrier</b>, so you'll bank a shot or maneuver to get an angle. Staying tight (and behind your Shield) is real defense.</li>
     </ul>
@@ -191,12 +191,12 @@ function newGame(){
   beginTurn();
 }
 function beginTurn(){
-  S.ap=settings.actions;S.moved=false;S.fired=new Set();const mine=aliveUnits(S.current);S.sel=mine.length?units.indexOf(mine[0]):null;renderScore();renderAP();
+  S.ap=settings.actions;S.moved=false;S.fired=new Set();const mine=aliveUnits(S.current);const act=mine.find(u=>!u.stun&&u.type!=='shield')||mine.find(u=>!u.stun)||mine[0];S.sel=mine.length?units.indexOf(act):null;renderScore();renderAP();
   if(S.ai[S.current]){reachSet=new Set();status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is moving up…`;scheduleAI();}
   else{refreshReach();statusTurn();}
 }
 function refreshReach(){reachSet=S.sel!=null?unitReach(S.sel):new Set();carpoolSet=new Set();groupMoves=new Map();
-  if(S.sel!=null&&carpoolMode){const grp=connectedGroup(S.sel);
+  if(S.sel!=null&&carpoolMode&&!units[S.sel].stun){const grp=connectedGroup(S.sel);
     if(grp.size>=2){const u=units[S.sel];for(const[dq,dr]of DIRS){const dest=groupShift(grp,dq,dr);if(!dest)continue;const t=hexShift(u.hex,dq,dr);if(t>=0){reachSet.add(t);carpoolSet.add(t);groupMoves.set(t,{dest});}}}}}
 function connectedGroup(ui){const u0=units[ui],group=new Set([ui]);let grew=true;   // every alive same-alliance unit reachable through an adjacency chain from ui
   while(grew){grew=false;units.forEach((u,j)=>{if(group.has(j)||!u.alive||allyOf(u.team)!==allyOf(u0.team))return;for(const g of group){if(unitsAdj(units[g],u)){group.add(j);grew=true;break;}}});}
@@ -215,7 +215,7 @@ function doCarpool(mv){const dest=mv.dest;
   for(const[j,nh]of dest){const u=units[j];for(const t of nh){cells[t].owner=u.team;if(cells[t].count<1)cells[t].count=1;fx.push({x:centers[t].x,y:centers[t].y,t:Date.now()});}}
   S.moved=true;afterAction(1);}
 function hexBeyond(from,through){if(!coordsG.length)return -1;const dq=coordsG[through][0]-coordsG[from][0],dr=coordsG[through][1]-coordsG[from][1],q=coordsG[through][0]+dq,r=coordsG[through][1]+dr;return coordsG.findIndex(c=>c[0]===q&&c[1]===r);}
-function unitReach(ui){const u=units[ui],out=new Set(),shield=u.type==='shield';
+function unitReach(ui){const u=units[ui],out=new Set(),shield=u.type==='shield';if(u.stun)return out;   // stunned: can't move this turn
   for(const k of adj[u.hex]){if(cells[k].isVoid)continue;if(u.hex2!=null&&k===u.hex2)continue;
     const ua=unitAt(k);
     if(shield&&ua&&ua!==u&&allyOf(ua.team)!==allyOf(u.team)&&ua.type!=='shield'){const b=hexBeyond(u.hex,k);if(b>=0&&!cells[b].isVoid&&!unitAt(b))out.add(k);continue;}   // Shield can PUSH an adjacent enemy if the hex behind it is free
@@ -279,7 +279,8 @@ function draw(){
       else if(!S.over&&isHuman(S.current)&&allyOf(u.team)!==allyOf(S.current)){ctx.strokeStyle='rgba(255,120,120,.5)';ctx.lineWidth=1.3;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(ce.x,ce.y,HEXR*0.56,0,7);ctx.stroke();ctx.setLineDash([]);}}
     const fired=u.team===S.current&&S.fired&&S.fired.has(units.indexOf(u));
     ctx.globalAlpha=fired?0.45:1;for(const ce of hs)drawUnit(ce.x,ce.y,col,u.type);ctx.globalAlpha=1;
-    if(fired){const ce=hs[0];ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='bold 11px ui-sans-serif';ctx.textAlign='center';ctx.fillText('✓',ce.x,ce.y-HEXR*0.5);ctx.textAlign='left';}}
+    if(fired){const ce=hs[0];ctx.fillStyle='rgba(255,255,255,.6)';ctx.font='bold 11px ui-sans-serif';ctx.textAlign='center';ctx.fillText('✓',ce.x,ce.y-HEXR*0.5);ctx.textAlign='left';}
+    if(u.stun){const ce=hs[0],t=Date.now()/300;for(let k=0;k<3;k++){const a=t+k*2.094,sx=ce.x+Math.cos(a)*HEXR*0.5,sy=ce.y-HEXR*0.55+Math.sin(a)*HEXR*0.16;ctx.fillStyle='rgba(255,224,120,.95)';ctx.font='bold 10px ui-sans-serif';ctx.textAlign='center';ctx.fillText('✦',sx,sy);}ctx.textAlign='left';}}   // stunned: orbiting stars
   // the flag
   if(flag){const fc=centers[flag.hex],carried=flag.carrier!=null&&units[flag.carrier]&&units[flag.carrier].alive,col=carried?COLORS[units[flag.carrier].team].c:'#ffd24a',px=fc.x,py=fc.y-(carried?HEXR*0.5:0);
     if(!carried){ctx.strokeStyle='rgba(255,210,74,.6)';ctx.lineWidth=2;ctx.globalAlpha=.4+.32*Math.sin(Date.now()/300);ctx.beginPath();ctx.arc(fc.x,fc.y,HEXR*0.7,0,7);ctx.stroke();ctx.globalAlpha=1;}
@@ -377,6 +378,7 @@ function aimHoldT(){return (pull&&pullStart)?clamp((performance.now()-pullStart)
 function curSpreadMul(){return SPREADW+(SPREADT-SPREADW)*aimHoldT();}
 function firePull(pp,sm){const u=S.sel!=null?units[S.sel]:null;if(!u)return;
   if(u.type==='shield'){status.innerHTML=`<b>The Shield can't fire</b> — it blocks shots. Move it (tap a glowing hex) to body-block.`;return;}
+  if(u.stun){status.innerHTML=`<b>${WEAP[u.type].label} is stunned</b> by the blast — it can't act this turn. Pick another unit.`;return;}
   if(S.fired.has(S.sel)){status.innerHTML=`<b>${WEAP[u.type].label} already fired</b> this turn — pick another unit or move.`;return;}
   if(S.ap<=0){statusTurn();return;}
   if(S.moved){status.innerHTML=`<b>Shoot first, then move.</b> Once you've moved, shooting is done for the turn — move again or end turn.`;return;}
@@ -413,23 +415,37 @@ function spawnBurstOrbs(ex){const now=performance.now();for(const i of ex){const
 async function animateChain(myGen){replayFrames=[snapCells()];let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
   const bd=Math.max(60,185-(g-1)*9),pd=Math.max(34,80-(g-1)*5);   // big chains accelerate so they don't drag
   if(g===1){const now=performance.now();for(const i of ex)ignite.push({x:centers[i].x,y:centers[i].y,t0:now});}   // mark where the chain ignites
-  ex.forEach(i=>cells[i]._boom=true);spawnBurstOrbs(ex);if(replayFrames.length<170)replayFrames.push(snapCells());await delay(bd);if(myGen!==gen)return;applyWave(cells,adj,ex);ex.forEach(i=>cells[i]._boom=false);if(replayFrames.length<170)replayFrames.push(snapCells());await delay(pd);}
+  ex.forEach(i=>cells[i]._boom=true);spawnBurstOrbs(ex);if(replayFrames.length<170)replayFrames.push(snapCells());await delay(bd);if(myGen!==gen)return;applyWave(cells,adj,ex);knockByBlast(ex);ex.forEach(i=>cells[i]._boom=false);if(replayFrames.length<170)replayFrames.push(snapCells());await delay(pd);}
   replayFrames.push(snapCells());if(replayFrames.length>52)replayFrames=replayFrames.slice(-52);}   // keep the climactic tail for the victory replay
-function applyBumps(){   // a hit no longer kills — it KNOCKS the unit up to 2 hexes along the impact direction (the puck's travel for a direct hit, away from the blast for a cascade). nowhere to go = surrounded -> checkKills fells it
-  const enemyOn=(h,team)=>{const c=cells[h];return c.owner!=null&&allyOf(c.owner)!==allyOf(team)&&c.count>0;};
-  const stepDir=(h,dx,dy,u,loose)=>{let best=-1,bd=loose?-2:0.15;   // pick the neighbour most aligned with the knockback direction (loose: accept any escape just to clear the captured tile)
+const enemyOn=(h,team)=>{const c=cells[h];return c.owner!=null&&allyOf(c.owner)!==allyOf(team)&&c.count>0;};
+function knockUnit(u,dir,stun){   // shove a unit up to 2 hexes along dir; returns true if it moved. stun marks it skipped on its next turn (explosion knocks stun, direct hits don't)
+  const stepDir=(h,dx,dy,loose)=>{let best=-1,bd=loose?-2:0.15;   // pick the neighbour most aligned with the knockback direction (loose: accept any escape just to clear the captured tile)
     for(const k of adj[h]){if(cells[k].isVoid||k===u.hex2||enemyOn(k,u.team))continue;const ua=unitAt(k);if(ua&&ua!==u)continue;
       const vx=centers[k].x-centers[h].x,vy=centers[k].y-centers[h].y,L=Math.hypot(vx,vy)||1,dot=(vx*dx+vy*dy)/L;
       if(dot>bd){bd=dot;best=k;}}
     return best;};
-  units.forEach(u=>{if(!u.alive||u.type==='shield')return;   // Shields fall only when their whole line is surrounded (no bump)
-    if(!enemyOn(u.hex,u.team))return;   // only a directly-captured unit gets knocked
+  let cur=u.hex;
+  if(dir)for(let s=0;s<2;s++){const n=stepDir(cur,dir.x,dir.y,false);if(n<0)break;cur=n;}   // up to 2 hexes along the hit
+  if(cur===u.hex){const n=stepDir(u.hex,dir?dir.x:0,dir?dir.y:0,true);if(n>=0)cur=n;}   // blocked straight back -> at least topple off the captured tile if anywhere is open
+  if(cur!==u.hex){u.hex=cur;if(cells[cur].count<1){cells[cur].owner=u.team;cells[cur].count=1;}fx.push({x:centers[cur].x,y:centers[cur].y,t:Date.now()});if(stun)u.stun=1;return true;}
+  return false;
+}
+function knockByBlast(ex){   // run live after every cascade wave: any unit now sitting on a freshly enemy-captured cell is shoved away from the blast AND stunned a turn. Because it happens mid-chain, later waves act on the new positions — knockback reacts to the chain in real time.
+  const exSet=new Set(ex);
+  units.forEach(u=>{if(!u.alive||u.type==='shield')return;   // Shields fall only when their whole line is surrounded (no bump/stun)
+    if(!enemyOn(u.hex,u.team))return;
+    let bx=0,by=0;for(const k of adj[u.hex])if(exSet.has(k)){bx+=centers[k].x-centers[u.hex].x;by+=centers[k].y-centers[u.hex].y;}   // shove directly away from the bursting neighbours
+    let dir=null,L=Math.hypot(bx,by);
+    if(L>0)dir={x:-bx/L,y:-by/L};
+    else{let mx=0,my=0;for(const k of adj[u.hex])if(enemyOn(k,u.team)){mx+=centers[k].x-centers[u.hex].x;my+=centers[k].y-centers[u.hex].y;}const M=Math.hypot(mx,my);if(M>0)dir={x:-mx/M,y:-my/M};}   // fallback: away from the surrounding enemy mass
+    knockUnit(u,dir,true);});
+}
+function applyBumps(){   // DIRECT-HIT knockback only (puck travel dir), no stun — explosion knocks are handled live during the chain by knockByBlast. nowhere to go = surrounded -> checkKills fells it
+  units.forEach(u=>{if(!u.alive||u.type==='shield')return;
+    if(!enemyOn(u.hex,u.team))return;   // only a still-captured unit gets knocked
     let dir=impactDir.get(u.hex);
-    if(!dir){let ex=0,ey=0;for(const k of adj[u.hex])if(enemyOn(k,u.team)){ex+=centers[k].x-centers[u.hex].x;ey+=centers[k].y-centers[u.hex].y;}const L=Math.hypot(ex,ey);if(L>0)dir={x:-ex/L,y:-ey/L};}   // cascade: shove away from the enemy mass
-    let cur=u.hex;
-    if(dir)for(let s=0;s<2;s++){const n=stepDir(cur,dir.x,dir.y,u,false);if(n<0)break;cur=n;}   // up to 2 hexes along the hit
-    if(cur===u.hex){const n=stepDir(u.hex,dir?dir.x:0,dir?dir.y:0,u,true);if(n>=0)cur=n;}   // blocked straight back -> at least topple off the captured tile if anywhere is open
-    if(cur!==u.hex){u.hex=cur;if(cells[cur].count<1){cells[cur].owner=u.team;cells[cur].count=1;}fx.push({x:centers[cur].x,y:centers[cur].y,t:Date.now()});}});
+    if(!dir){let ex=0,ey=0;for(const k of adj[u.hex])if(enemyOn(k,u.team)){ex+=centers[k].x-centers[u.hex].x;ey+=centers[k].y-centers[u.hex].y;}const L=Math.hypot(ex,ey);if(L>0)dir={x:-ex/L,y:-ey/L};}
+    knockUnit(u,dir,false);});
   impactDir.clear();
 }
 function checkKills(){
@@ -459,7 +475,7 @@ function checkFlag(){
   if(flag.carrier!=null){const c=units[flag.carrier];
     if(!c||!c.alive){flag.carrier=null;}
     else{flag.hex=c.hex;const hm=homes[c.team];
-      if(hm!=null&&(c.hex===hm||adj[c.hex].includes(hm))){S.over=true;S.winner=c.team;flag.captured=true;renderScore();renderAP();showBanner();return true;}}}
+      if(hm!=null&&c.hex===hm){S.over=true;S.winner=c.team;flag.captured=true;renderScore();renderAP();showBanner();return true;}}}   // must actually stand ON the home hex (adjacency used to end it one hex early)
   if(flag.carrier==null){for(let i=0;i<units.length;i++){const u=units[i];if(u.alive&&(u.hex===flag.hex||u.hex2===flag.hex)){flag.carrier=i;flag.hex=u.hex;break;}}}
   return false;
 }
@@ -471,9 +487,15 @@ function afterAction(cost=1){
   S.ap-=cost;renderScore();renderAP();
   if(S.ap<=0){endTurn();return;}
   if(S.ai[S.current]){scheduleAI();}
-  else{if(S.sel==null||!units[S.sel].alive){const mine=aliveUnits(S.current);S.sel=mine.length?units.indexOf(mine[0]):null;}refreshReach();statusTurn();}
+  else{
+    const canFire=u=>u.type!=='shield'&&!u.stun&&!S.fired.has(units.indexOf(u));
+    let keep=S.sel!=null&&units[S.sel].alive&&canFire(units[S.sel]);   // the unit that just acted can no longer fire (it's in S.fired) -> hop to another that can
+    if(!keep&&!S.moved){const next=aliveUnits(S.current).find(u=>canFire(u));if(next)S.sel=units.indexOf(next);keep=next!=null;}   // auto-select another trooper that can still fire (only while shooting — once you move, firing's over)
+    if(!keep&&(S.sel==null||!units[S.sel].alive)){const mine=aliveUnits(S.current);S.sel=mine.length?units.indexOf(mine[0]):null;}
+    refreshReach();statusTurn();}
 }
-function endTurn(){S.turns++;
+function endTurn(){units.forEach(u=>{if(u.alive&&allyOf(u.team)===allyOf(S.current)&&u.stun)u.stun=0;});   // a stun lasts exactly one of the victim's own turns — clear it as that turn ends
+  S.turns++;
   if(S.turns>=S.cap){let w=0,bw=-1;for(let p=0;p<S.players;p++){const a=aliveUnits(p).length;if(a>bw){bw=a;w=p;}}S.over=true;S.winner=w;renderScore();renderAP();showBanner();return;}
   advance();beginTurn();}
 function advance(){let g=0;do{S.current=(S.current+1)%S.players;g++;if(teamAlive(S.current))break;}while(g<S.players*2);}
@@ -490,7 +512,7 @@ function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn
   const myCarrier=(flag&&flag.carrier!=null&&units[flag.carrier].alive&&units[flag.carrier].team===me)?units[flag.carrier]:null;
   const enemyCarrier=(flag&&flag.carrier!=null&&units[flag.carrier].alive&&allyOf(units[flag.carrier].team)!==allyOf(me))?units[flag.carrier]:null;
   if(enemyCarrier)et=enemyCarrier;
-  const canFire=u=>u.type!=='shield'&&!S.fired.has(units.indexOf(u));   // each unit fires once per turn
+  const canFire=u=>u.type!=='shield'&&!u.stun&&!S.fired.has(units.indexOf(u));   // each unit fires once per turn; stunned units sit out
   // SHOOT FIRST — all firing happens before any move (shoot-then-move)
   if(!S.moved&&et){const ring=new Set();for(const th of unitHexes(et))for(const n of adj[th])ring.add(n);
     const ownedRing=[...ring].filter(n=>!cells[n].isVoid&&cells[n].owner!=null&&allyOf(cells[n].owner)===allyOf(me)&&cells[n].count>0).length;
