@@ -97,8 +97,8 @@ const AIMCLOCK={off:1e9, chill:3600, normal:2400, snappy:1400};   // ms before a
 const SPREADW=1.65, SPREADT=0.42;                                 // spread mult: wide the instant you pull -> tight once steadied
 const WEAP={
   sniper:{key:'sniper',label:'Sniper', n:1, spread:0,    powmul:1.05, val:5, splash:0.0},
-  shotgun:{key:'shotgun',label:'Shotgun',n:6, spread:0.32, powmul:0.85, val:3, splash:0.45, fr:0.94, maxlife:40, falloff:1},   // spread of 6 pellets; ~3x the old reach but damage FALLS OFF with distance — brutal up close, weak at range
-  burst:{key:'burst',label:'Burst',    n:7, spread:0.18, powmul:1.05, val:2, splash:0.18, stagger:9, hexstep:1, fr:0.93, maxlife:90}   // Tommy gun: ONE pull sprays SEVEN small pucks; longer reach now (more power + glide), each stops ~one hex past the last so the trail steps far outward
+  shotgun:{key:'shotgun',label:'Shotgun',n:6, spread:0.19, powmul:0.85, val:3, splash:0.45, fr:0.94, maxlife:40, falloff:1},   // narrower spread of 6 pellets; ~3x the old reach but damage FALLS OFF with distance — brutal up close, weak at range
+  burst:{key:'burst',label:'Burst',    n:7, spread:0.10, powmul:1.05, val:2, splash:0.18, stagger:9, hexstep:1, fr:0.93, maxlife:90}   // Tommy gun: ONE pull sprays SEVEN small pucks; longer reach now (more power + glide), each stops ~one hex past the last so the trail steps far outward
 };
 const SQUADS={   // selectable loadouts; shield = mobile wall, can't fire
   standard:['sniper','shotgun','burst','burst','shield'],          // the default 5-unit mix
