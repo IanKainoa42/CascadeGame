@@ -229,7 +229,7 @@ function beginTurn(){
   else{reachSet=new Set();status.innerHTML=`Waiting for <b style="color:${COLORS[S.current].c}">${COLORS[S.current].n}</b>…`;}   // a remote human's turn — watch
   mpSync();
 }
-function refreshReach(){reachSet=S.sel!=null?unitReach(S.sel):new Set();carpoolSet=new Set();groupMoves=new Map();
+function refreshReach(){reachSet=S.sel!=null?unitReach(S.sel,S.ap>=2):new Set();carpoolSet=new Set();groupMoves=new Map();
   if(S.sel!=null&&carpoolMode&&!units[S.sel].stun){const grp=connectedGroup(S.sel);
     if(grp.size>=2){const u=units[S.sel];for(const[dq,dr]of DIRS){const dest=groupShift(grp,dq,dr);if(!dest)continue;const t=hexShift(u.hex,dq,dr);if(t>=0){reachSet.add(t);carpoolSet.add(t);groupMoves.set(t,{dest});}}}}}
 function connectedGroup(ui){const u0=units[ui],group=new Set([ui]);let grew=true;   // every alive same-alliance unit reachable through an adjacency chain from ui
@@ -249,11 +249,11 @@ function doCarpool(mv){const dest=mv.dest;
   for(const[j,nh]of dest){const u=units[j];for(const t of nh){cells[t].owner=u.team;if(cells[t].count<1)cells[t].count=1;fx.push({x:centers[t].x,y:centers[t].y,t:Date.now()});}}
   S.moved=true;afterAction(1);}
 function hexBeyond(from,through){if(!coordsG.length)return -1;const dq=coordsG[through][0]-coordsG[from][0],dr=coordsG[through][1]-coordsG[from][1],q=coordsG[through][0]+dq,r=coordsG[through][1]+dr;return coordsG.findIndex(c=>c[0]===q&&c[1]===r);}
-function unitReach(ui){const u=units[ui],out=new Set(),shield=u.type==='shield';if(u.stun)return out;   // stunned: can't move this turn
+function unitReach(ui,cross){const u=units[ui],out=new Set(),shield=u.type==='shield';if(u.stun)return out;   // stunned: can't move this turn
   for(const k of adj[u.hex]){if(cells[k].isVoid)continue;if(u.hex2!=null&&k===u.hex2)continue;
     const ua=unitAt(k);
     if(shield&&ua&&ua!==u&&allyOf(ua.team)!==allyOf(u.team)&&ua.type!=='shield'){const b=hexBeyond(u.hex,k);if(b>=0&&!cells[b].isVoid&&!unitAt(b))out.add(k);continue;}   // Shield can PUSH an adjacent enemy if the hex behind it is free
-    const o=cells[k].owner;if(o!=null&&allyOf(o)!==allyOf(u.team)&&cells[k].count>0)continue;
+    const o=cells[k].owner;if(o!=null&&allyOf(o)!==allyOf(u.team)&&cells[k].count>0){if(cross&&!shield&&!(ua&&ua!==u))out.add(k);continue;}   // enemy ground: crossable for 2 actions (cross flag = enough AP); Shields can't trample, can't stop on an occupied tile
     if(ua&&ua!==u)continue;out.add(k);}
   return out;}
 function statusTurn(){const u=S.sel!=null?units[S.sel]:null;
@@ -261,7 +261,7 @@ function statusTurn(){const u=S.sel!=null?units[S.sel]:null;
   let flagTag='';
   if(flag){if(flag.carrier!=null&&units[flag.carrier]&&units[flag.carrier].alive){const ct=units[flag.carrier].team;flagTag=`<b style="color:${COLORS[ct].c}">⚑ ${COLORS[ct].n} carries the flag</b> — reach HOME to win · `;}
     else flagTag=`<b style="color:#ffd24a">⚑ flag at center</b> — step on it to grab · `;}
-  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+flagTag+(u?`<b>${lab}</b>: ${u.type==='shield'?'pull one end to <b>pivot</b> it, or tap a glowing hex to step (1 action) — blocks every shot, shoves enemies; falls only if your whole connected line is surrounded':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a hex to move'+(carpoolMode?' — <b style="color:#f5c85a">gold</b> hexes slide the whole connected squad one step (1 action)':'. Turn on <b style="color:#f5c85a">🚗 Carpool</b> to move a bunched squad as one')}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
+  status.innerHTML=`<b>${COLORS[S.current].n}</b> — `+flagTag+(u?`<b>${lab}</b>: ${u.type==='shield'?'pull one end to <b>pivot</b> it, or tap a glowing hex to step (1 action) — blocks every shot, shoves enemies; falls only if your whole connected line is surrounded':'drag to aim — hold to tighten the spread; it auto-fires on the clock. Tap a hex to move'+(carpoolMode?' — <b style="color:#f5c85a">gold</b> hexes slide the whole connected squad one step (1 action)':'. Turn on <b style="color:#f5c85a">🚗 Carpool</b> to move a bunched squad as one')+(S.ap>=2?' · <b style="color:#ff8a6b">red</b> hexes cross enemy ground (2 actions)':'')}. `:`tap a unit. `)+`<b>${S.ap}</b> left.`;}
 function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){const col=COLORS[p].c,chip=document.createElement('div'),al=aliveUnits(p).length;
   chip.className='pchip'+(p===S.current&&!S.over?' cur':'')+(al===0?' dead':'');chip.style.color=col;chip.style.borderColor=col+'66';chip.style.background=col+'18';
   chip.style.boxShadow=(p===S.current&&!S.over)?`0 0 0 1.5px ${col},0 0 16px -4px ${col}`:'none';
@@ -287,7 +287,7 @@ function draw(){
         if(wt===3){ctx.strokeStyle='rgba(185,222,255,.65)';ctx.lineWidth=1.4;hexPath(ce.x,ce.y,HEXR-8);ctx.stroke();ctx.strokeStyle='rgba(185,222,255,.4)';hexPath(ce.x,ce.y,HEXR-12);ctx.stroke();}}   // insulator = icy edge on black
       continue;}
     hexPath(ce.x,ce.y,HEXR-3);ctx.fillStyle='#141d36';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=1;ctx.stroke();
-    if(reachSet.has(i)&&!busy&&!pull){const car=carpoolSet.has(i);hexPath(ce.x,ce.y,HEXR-7);ctx.fillStyle=car?'rgba(245,200,90,.16)':'rgba(120,215,255,.12)';ctx.fill();ctx.strokeStyle=car?'rgba(245,200,90,.7)':'rgba(120,215,255,.4)';ctx.lineWidth=car?2:1.5;ctx.stroke();}
+    if(reachSet.has(i)&&!busy&&!pull){const car=carpoolSet.has(i),crs=S.sel!=null&&enemyOn(i,units[S.sel].team);hexPath(ce.x,ce.y,HEXR-7);ctx.fillStyle=crs?'rgba(255,120,90,.16)':car?'rgba(245,200,90,.16)':'rgba(120,215,255,.12)';ctx.fill();ctx.strokeStyle=crs?'rgba(255,120,90,.78)':car?'rgba(245,200,90,.7)':'rgba(120,215,255,.4)';ctx.lineWidth=crs||car?2:1.5;ctx.stroke();}
     if(c.owner!=null&&c.count>0){const cm=critMass(cells,adj,i),frac=Math.min(1,c.count/cm),col=COLORS[c.owner].c,step=Math.min(5,Math.max(1,Math.round(frac*5)));
       hexPath(ce.x,ce.y,HEXR-4);ctx.fillStyle=hexA(col,0.10+0.16*step);ctx.fill();
       const rr=3+step*2.2,rg=ctx.createRadialGradient(ce.x,ce.y,1,ce.x,ce.y,rr+5);rg.addColorStop(0,'#fff');rg.addColorStop(.3,col);rg.addColorStop(1,hexA(col,0));
@@ -431,7 +431,8 @@ function doMove(hex){const u=units[S.sel];
     const pushed=unitAt(hex);
     if(pushed&&pushed!==u){if(pushed.team===u.team||pushed.type==='shield'){statusTurn();return;}const b=hexBeyond(u.hex,hex);if(b<0||cells[b].isVoid||unitAt(b)){statusTurn();return;}pushed.hex=b;cells[b].owner=pushed.team;if(cells[b].count<1)cells[b].count=1;fx.push({x:centers[b].x,y:centers[b].y,t:Date.now()});}   // shove the enemy back a hex
     u.hex2=u.hex;u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;cells[u.hex2].owner=u.team;if(cells[u.hex2].count<1)cells[u.hex2].count=1;S.moved=true;afterAction(1);}
-  else{u.hex=hex;cells[hex].owner=u.team;if(cells[hex].count<1)cells[hex].count=1;S.moved=true;afterAction(1);}}
+  else{const wasEnemy=enemyOn(hex,u.team),cost=wasEnemy?2:1;if(S.ap<cost){statusTurn();return;}   // crossing onto enemy-held ground costs 2 actions and tramples the tile to 1
+    u.hex=hex;cells[hex].owner=u.team;cells[hex].count=wasEnemy?1:(cells[hex].count<1?1:cells[hex].count);S.moved=true;afterAction(cost);}}
 function shieldPivot(u,releasePt,startPt){   // pull one end of the Shield -> it swings around the OTHER end (the hinge). Grab either end to pivot from either hinge.
   if(u.hex2==null||S.ap<1)return false;
   const A=u.hex,B=u.hex2;
@@ -543,6 +544,13 @@ function endTurn(){units.forEach(u=>{if(u.alive&&allyOf(u.team)===allyOf(S.curre
   advance();beginTurn();}
 function advance(){let g=0;do{S.current=(S.current+1)%S.players;g++;if(teamAlive(S.current))break;}while(g<S.players*2);}
 function scheduleAI(){const myGen=gen;setTimeout(()=>{if(myGen!==gen||S.over||busy)return;aiAct();},170);}   // snappier AI deliberation between actions
+function aiShotCasualties(n,me,V){   // simulate depositing a shot at hex n and resolving the full cascade; count units that end up on a bursting hex (= killed in Burst/Both modes), split own vs enemy
+  if(settings.kills!=='burst'&&settings.kills!=='both')return{mine:0,foes:0};   // surround-only kills aren't burst-driven; nothing to simulate here
+  const cs=cells.map(c=>({owner:c.owner,count:c.count,isVoid:c.isVoid,wtype:c.wtype}));
+  const c=cs[n];if(!c.isVoid){if(c.owner==null||c.count<=0){c.owner=me;c.count+=V;}else if(c.owner===me){c.count+=2*V;}else{c.count-=V;if(c.count<=0){c.owner=me;c.count=Math.max(1,-c.count);}}}   // mirror depositShot
+  const burst=new Set();let g=0;while(g++<100000){if(distinctOwners(cs).size<=1)break;const ex=findExploding(cs,adj);if(!ex.length)break;ex.forEach(i=>burst.add(i));applyWave(cs,adj,ex);}
+  let mn=0,fo=0;units.forEach(u=>{if(!u.alive||u.type==='shield')return;if(unitHexes(u).some(h=>burst.has(h))){if(allyOf(u.team)===allyOf(me))mn++;else fo++;}});
+  return{mine:mn,foes:fo};}
 function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn();return;}
   // target the most isolated enemy unit (cohesion can't save it), then nearest
   const adjU=(a,b)=>{for(const ha of unitHexes(a))for(const hb of unitHexes(b))if(adj[ha].includes(hb))return true;return false;};
@@ -563,7 +571,9 @@ function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn
     for(const u of mine){if(!canFire(u))continue;const w=WEAP[u.type];
       for(const n of ring){if(cells[n].isVoid||unitAt(n))continue;const m=critMass(cells,adj,n),pd=postDeposit(n,me,w.val);let s;
         if(pd.owner===me&&pd.count>=m)s=120+pd.count;else if(pd.owner===me)s=14+pd.count+ownedRing*9;else s=-12-cells[n].count*0.4;
-        s-=Math.hypot(centers[n].x-centers[u.hex].x,centers[n].y-centers[u.hex].y)*0.02;if(s>bestS){bestS=s;bestU=u;bestTgt=n;}}}
+        s-=Math.hypot(centers[n].x-centers[u.hex].x,centers[n].y-centers[u.hex].y)*0.02;
+        const cas=aiShotCasualties(n,me,w.val);s+=cas.foes*70-cas.mine*260;   // never blow up your own squad; reward catching enemies in the blast
+        if(s>bestS){bestS=s;bestU=u;bestTgt=n;}}}
     if(bestU&&bestS>0){const ce=centers[bestU.hex],T=centers[bestTgt],ddx=T.x-ce.x,ddy=T.y-ce.y,d=Math.hypot(ddx,ddy),aim=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.16,P=clamp((d*(1-FR)-2)/18/WEAP[bestU.type].powmul+(Math.random()-.5)*0.08,0.06,1);S.sel=units.indexOf(bestU);fireUnit(bestU,aim,P);return;}}
   // THEN MOVE — the repositioning closer: run the flag home / grab a loose flag / advance toward the target
   if(anyMoveFor(me)){let mu=null,goalHex=null;
