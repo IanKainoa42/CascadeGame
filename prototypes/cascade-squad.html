@@ -38,6 +38,7 @@
   .help ul{margin:.2em 0 1em;padding-left:1.1em;color:#c4cee6}.help li{margin:.45em 0}.help .k{color:#22d3ee;font-weight:600}
   footer{color:var(--muted);font-size:12px;margin-top:12px;text-align:center}
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="wrap">
@@ -56,6 +57,15 @@
     <div class="group"><label>Aim clock</label><div class="seg" data-group="clock"><button data-v="off">Off</button><button data-v="chill">Chill</button><button data-v="normal">Normal</button><button data-v="snappy">Snappy</button></div></div>
     <div class="group"><label>Seats</label><div id="seats"></div></div>
     <button class="btn" id="newGame">New game</button>
+  </div>
+  <div class="controls" id="mprow">
+    <div class="group"><label>Multiplayer (online, by room code)</label>
+      <button class="btn" id="mpHost">Host game</button>
+      <input id="mpCode" placeholder="CODE" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:78px;text-transform:uppercase;font:inherit;font-weight:700;letter-spacing:.12em;text-align:center;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:#e7eefc;padding:7px 8px">
+      <button class="btn ghost" id="mpJoinBtn">Join</button>
+      <button class="btn ghost" id="mpLeave" style="display:none">Leave</button>
+      <span id="mpStatus" style="color:var(--muted);font-size:12px"></span>
+    </div>
   </div>
   <div class="players" id="scoreboard"></div>
   <div class="stage"><canvas id="cv" width="1040" height="760"></canvas>
@@ -156,7 +166,8 @@ let flag=null,spent=[],homes=[],orbs=[],coordsG=[],ignite=[],splats=[];
 function splat(x,y,col){const n=4+(Math.random()*3|0);for(let i=0;i<n;i++){const a=Math.random()*7,d=Math.random()*HEXR*0.34;splats.push({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,r:1.6+Math.random()*3,col,t0:Date.now()});}}   // paint splatter on impact
 let carpoolSet=new Set(),groupMoves=new Map(),carpoolMode=false;   // carpool: a connected ally clump can shift as one for 1 action — OFF by default so single moves (de-clumping) always work. carpoolSet=glow hexes, groupMoves: targetHex -> {dest}
 let replayFrames=[],replaying=false,replayLast=0,volleyId=0;
-const isHuman=t=>t===0||(S&&!S.ai[t]);
+let mp={active:false,isHost:false,peer:null,conns:[],myPlayer:0,roomCode:null},applyingRemote=false;
+const isHuman=t=>{if(mp.active)return !!(S&&t===mp.myPlayer&&!S.ai[t]);return t===0||(S&&!S.ai[t]);};   // MP: this device only drives its own seat; other seats are watched (AI handled by host)
 function aliveUnits(team){return units.filter(u=>u.team===team&&u.alive);}
 function teamAlive(team){return aliveUnits(team).length>0;}   // squad takes a turn if any unit is up (alliance win handled in checkKills)
 function unitHexes(u){return u.hex2!=null?[u.hex,u.hex2]:[u.hex];}
@@ -172,6 +183,7 @@ function anyMoveFor(team){return aliveUnits(team).some(u=>{const i=units.indexOf
   const g=connectedGroup(i);if(g.size>=2)for(const[dq,dr]of DIRS)if(groupShift(g,dq,dr))return true;return false;});}
 
 function newGame(){
+  if(mp.active&&!mp.isHost){status.innerHTML='Only the host can start a new game.';return;}
   settings.players=(FORMATS[settings.format]||FORMATS['1v1']).np;
   N=settings.board;FR=GLIDE[settings.glide]||GLIDE.slick;const coords=layout();coordsG=coords;const np=settings.players;const SQUAD=SQUADS[settings.squad]||SQUADS.standard;
   cells=coords.map(()=>({owner:null,count:0,isVoid:false,wtype:0}));
@@ -210,8 +222,12 @@ function newGame(){
 }
 function beginTurn(){
   S.ap=settings.actions;S.moved=false;S.fired=new Set();const mine=aliveUnits(S.current);const act=mine.find(u=>!u.stun&&u.type!=='shield')||mine.find(u=>!u.stun)||mine[0];S.sel=mine.length?units.indexOf(act):null;renderScore();renderAP();
-  if(S.ai[S.current]){reachSet=new Set();status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is moving up…`;scheduleAI();}
-  else{refreshReach();statusTurn();}
+  if(S.ai[S.current]){reachSet=new Set();
+    if(!mp.active||mp.isHost){status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is moving up…`;scheduleAI();}   // in MP only the host runs the AI seats
+    else status.innerHTML=`<b style="color:${COLORS[S.current].c}">${COLORS[S.current].n}</b> (AI)…`;}
+  else if(isHuman(S.current)){refreshReach();statusTurn();}
+  else{reachSet=new Set();status.innerHTML=`Waiting for <b style="color:${COLORS[S.current].c}">${COLORS[S.current].n}</b>…`;}   // a remote human's turn — watch
+  mpSync();
 }
 function refreshReach(){reachSet=S.sel!=null?unitReach(S.sel):new Set();carpoolSet=new Set();groupMoves=new Map();
   if(S.sel!=null&&carpoolMode&&!units[S.sel].stun){const grp=connectedGroup(S.sel);
@@ -512,6 +528,7 @@ function afterAction(cost=1){
   if(checkKills())return;
   S.ap-=cost;renderScore();renderAP();
   if(S.ap<=0){endTurn();return;}
+  mpSync();   // broadcast this action's resolved state (turn continues)
   if(S.ai[S.current]){scheduleAI();}
   else{
     const canFire=u=>u.type!=='shield'&&!u.stun&&!S.fired.has(units.indexOf(u));
@@ -558,7 +575,8 @@ function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn
   endTurn();
 }
 function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;bannerSub.textContent=(flag&&flag.captured)?'Captured the flag!':'Last squad standing.';banner.classList.add('show');
-  if(replayFrames&&replayFrames.length>1){replaying=true;replayLast=performance.now();}}   // victory screen: loop the final blast behind the banner
+  if(replayFrames&&replayFrames.length>1){replaying=true;replayLast=performance.now();}
+  mpSync();}   // victory screen: loop the final blast behind the banner
 
 const scoreboard=document.getElementById('scoreboard'),status=document.getElementById('status'),banner=document.getElementById('banner');
 const bannerTitle=document.getElementById('bannerTitle'),bannerSub=document.getElementById('bannerSub');
@@ -566,14 +584,82 @@ function markSeg(g){document.querySelectorAll(`.seg[data-group="${g}"] button`).
 document.querySelectorAll('.seg').forEach(seg=>{const g=seg.dataset.group;seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.v;settings[g]=/^\d+$/.test(v)?parseInt(v,10):v;markSeg(g);if(g==='format'){settings.players=FORMATS[v].np;renderSeats();}}));markSeg(g);});
 function renderSeats(){const host=document.getElementById('seats');host.innerHTML='';for(let p=0;p<settings.players;p++){if(settings.seats[p]===undefined)settings.seats[p]=false;
   const s=document.createElement('div');s.style.cssText='border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;display:flex;gap:6px;align-items:center';
-  const paint=()=>{s.innerHTML=`<span style="width:9px;height:9px;border-radius:50%;background:${COLORS[p].c}"></span><b>${COLORS[p].n}</b><span style="color:var(--muted)">${settings.seats[p]?'AI':'Human'}</span>`;};paint();
-  s.addEventListener('click',()=>{settings.seats[p]=!settings.seats[p];paint();if(S&&p<S.players){S.ai[p]=settings.seats[p];renderScore();if(!busy&&!S.over&&S.ai[S.current])scheduleAI();else if(!busy&&!S.over&&!S.ai[S.current])beginTurn();}});host.appendChild(s);}}
+  const paint=()=>{const you=mp.active&&p===mp.myPlayer;s.innerHTML=`<span style="width:9px;height:9px;border-radius:50%;background:${COLORS[p].c}"></span><b>${COLORS[p].n}</b><span style="color:var(--muted)">${settings.seats[p]?'AI':'Human'}${you?' · YOU':''}</span>`;};paint();
+  s.addEventListener('click',()=>{if(mp.active)return;settings.seats[p]=!settings.seats[p];paint();if(S&&p<S.players){S.ai[p]=settings.seats[p];renderScore();if(!busy&&!S.over&&S.ai[S.current])scheduleAI();else if(!busy&&!S.over&&!S.ai[S.current])beginTurn();}});host.appendChild(s);}}
 const carpoolBtn=document.getElementById('carpool');
 function paintCarpoolBtn(){carpoolBtn.textContent=`🚗 Carpool: ${carpoolMode?'On':'Off'}`;carpoolBtn.classList.toggle('active',carpoolMode);}
 carpoolBtn.addEventListener('click',()=>{carpoolMode=!carpoolMode;paintCarpoolBtn();if(S&&!busy&&!S.over&&isHuman(S.current)){refreshReach();statusTurn();}});
 paintCarpoolBtn();
 document.getElementById('newGame').addEventListener('click',newGame);
 document.getElementById('bannerBtn').addEventListener('click',newGame);
+
+/* ===================== MULTIPLAYER (PeerJS, turn-authoritative full-state sync) ===================== */
+const mpStatus=document.getElementById('mpStatus');
+function mpSetStatus(h){mpStatus.innerHTML=h;}
+function mpSnap(){return{
+  settings:{...settings,seats:settings.seats.slice()},
+  cells:cells.map(c=>[c.owner,c.count,c.isVoid?1:0,c.wtype||0,c.cracks||0]),
+  units:units.map(u=>[u.team,u.type,u.hex,u.hex2==null?-1:u.hex2,u.alive?1:0,u.stun?1:0]),
+  S:{players:S.players,current:S.current,ai:S.ai.slice(),ap:S.ap,sel:S.sel,moved:S.moved?1:0,fired:[...S.fired],turns:S.turns,over:S.over?1:0,winner:S.winner,gen:S.gen,cap:S.cap},
+  flag:flag?{hex:flag.hex,carrier:flag.carrier,captured:flag.captured?1:0}:null,
+  spent:spent.map(s=>[s.team,Math.round(s.x),Math.round(s.y),s.weak?1:0,s.stamp,s.vid]),
+  wallHexes:wallHexes.slice(),homes:homes.slice()};}
+function mpApply(snap){applyingRemote=true;try{
+  Object.assign(settings,snap.settings);settings.seats=snap.settings.seats.slice();
+  if(N!==settings.board||!coordsG.length||coordsG.length!==snap.cells.length){N=settings.board;const coords=layout();coordsG=coords;}
+  FR=GLIDE[settings.glide]||GLIDE.slick;
+  cells=snap.cells.map(a=>({owner:a[0],count:a[1],isVoid:!!a[2],wtype:a[3],cracks:a[4]}));
+  units=snap.units.map(a=>{const u={team:a[0],type:a[1],hex:a[2],alive:!!a[4],stun:a[5]?1:0};if(a[3]>=0)u.hex2=a[3];return u;});
+  S={players:snap.S.players,current:snap.S.current,ai:snap.S.ai.slice(),ap:snap.S.ap,sel:snap.S.sel,moved:!!snap.S.moved,fired:new Set(snap.S.fired),turns:snap.S.turns,over:!!snap.S.over,winner:snap.S.winner,gen:snap.S.gen,cap:snap.S.cap};
+  flag=snap.flag?{hex:snap.flag.hex,carrier:snap.flag.carrier,captured:!!snap.flag.captured}:null;
+  spent=snap.spent.map(a=>({team:a[0],x:a[1],y:a[2],weak:!!a[3],stamp:a[4],vid:a[5]}));
+  wallHexes=snap.wallHexes.slice();homes=snap.homes.slice();
+  gen++;busy=false;proj=[];pull=null;down=null;impactDir.clear();renderSeats();renderScore();renderAP();
+  if(S.over){showBanner();}
+  else if(S.ai[S.current]){reachSet=new Set();if(mp.isHost){status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is moving up…`;scheduleAI();}else status.innerHTML=`<b style="color:${COLORS[S.current].c}">${COLORS[S.current].n}</b> (AI)…`;}
+  else if(isHuman(S.current)){refreshReach();statusTurn();}
+  else{reachSet=new Set();status.innerHTML=`Waiting for <b style="color:${COLORS[S.current].c}">${COLORS[S.current].n}</b>…`;}
+}finally{applyingRemote=false;}}
+function mpSendAll(msg,except){for(const c of mp.conns){if(c!==except&&c.open)try{c.send(msg);}catch(e){}}}
+function mpSync(){if(!mp.active||applyingRemote)return;mpSendAll({t:'state',snap:mpSnap()});}   // gate on applyingRemote only: whoever changed state locally (the rightful driver) broadcasts
+function mpNextSlot(){const np=settings.players;const taken=new Set(mp.conns.map(c=>c._player).filter(p=>p!=null));for(let i=1;i<np;i++)if(!taken.has(i))return i;return -1;}
+function mpHost(){if(typeof Peer==='undefined'){mpSetStatus('⚠ network library failed to load (need internet).');return;}
+  mpLeave(true);mp.isHost=true;mp.myPlayer=0;mp.active=true;
+  const code=Math.random().toString(36).slice(2,6).toUpperCase();
+  mp.peer=new Peer('csqd-'+code.toLowerCase());
+  mp.peer.on('open',()=>{mp.roomCode=code;mpSetStatus(`Hosting — room code <b style="color:#5ee0f0;letter-spacing:.1em">${code}</b> · share it. Up to ${settings.players-1} can join (rest are AI).`);mpShowLeave(true);
+    settings.seats=settings.seats.map((s,i)=>i===0?false:true);newGame();});   // host=seat0 human, the rest AI until claimed
+  mp.peer.on('connection',conn=>{conn.on('open',()=>{const slot=mpNextSlot();if(slot<0){conn.send({t:'full'});setTimeout(()=>conn.close(),300);return;}
+      conn._player=slot;mp.conns.push(conn);S.ai[slot]=false;settings.seats[slot]=false;
+      conn.send({t:'assign',player:slot,snap:mpSnap()});renderScore();renderSeats();
+      mpSetStatus(`Hosting — code <b style="color:#5ee0f0">${mp.roomCode}</b> · ${mp.conns.length} joined.`);});
+    conn.on('data',msg=>{if(msg.t==='state'){mpSendAll(msg,conn);mpApply(msg.snap);}});
+    conn.on('close',()=>mpDrop(conn));conn.on('error',()=>mpDrop(conn));});
+  mp.peer.on('error',e=>{mpSetStatus('⚠ '+(e&&e.type||'connection error'));});}
+function mpDrop(conn){const i=mp.conns.indexOf(conn);if(i<0)return;mp.conns.splice(i,1);const slot=conn._player;
+  if(slot!=null&&S){S.ai[slot]=true;settings.seats[slot]=true;renderScore();renderSeats();   // dropped player's seat reverts to AI; host takes over
+    mpSetStatus(`A player left — ${COLORS[slot].n} is now AI. Code <b style="color:#5ee0f0">${mp.roomCode}</b>.`);
+    if(!busy&&!S.over&&S.current===slot&&mp.isHost)scheduleAI();
+    mpSync();}}
+function mpJoin(){if(typeof Peer==='undefined'){mpSetStatus('⚠ network library failed to load (need internet).');return;}
+  const code=(document.getElementById('mpCode').value||'').trim().toUpperCase();if(code.length<3){mpSetStatus('Enter the host\'s room code.');return;}
+  mpLeave(true);mp.isHost=false;mp.active=true;mpSetStatus('Connecting…');
+  mp.peer=new Peer();
+  mp.peer.on('open',()=>{const conn=mp.peer.connect('csqd-'+code.toLowerCase(),{reliable:true});
+    conn.on('open',()=>{mp.conns=[conn];mpSetStatus('Connected — waiting for your seat…');mpShowLeave(true);});
+    conn.on('data',msg=>{if(msg.t==='assign'){mp.myPlayer=msg.player;mpApply(msg.snap);mpSetStatus(`Joined as <b style="color:${COLORS[msg.player].c}">${COLORS[msg.player].n}</b>.`);}
+      else if(msg.t==='state'){mpApply(msg.snap);}
+      else if(msg.t==='full'){mpSetStatus('Room is full.');mpLeave();}});
+    conn.on('close',()=>{mpSetStatus('Host disconnected — game ended.');mpLeave();});
+    conn.on('error',()=>{mpSetStatus('⚠ could not reach that room.');});});
+  mp.peer.on('error',e=>{mpSetStatus('⚠ '+(e&&e.type==='peer-unavailable'?'no room with that code':(e&&e.type||'error')));});}
+function mpShowLeave(on){document.getElementById('mpLeave').style.display=on?'':'none';document.getElementById('mpHost').style.display=on?'none':'';document.getElementById('mpJoinBtn').style.display=on?'none':'';document.getElementById('mpCode').style.display=on?'none':'';}
+function mpLeave(silent){try{if(mp.peer)mp.peer.destroy();}catch(e){}mp={active:false,isHost:false,peer:null,conns:[],myPlayer:0,roomCode:null};mpShowLeave(false);if(!silent){mpSetStatus('Left the game.');newGame();}}
+document.getElementById('mpHost').addEventListener('click',mpHost);
+document.getElementById('mpJoinBtn').addEventListener('click',mpJoin);
+document.getElementById('mpLeave').addEventListener('click',()=>mpLeave());
+/* =================== end multiplayer =================== */
+
 renderSeats();newGame();requestAnimationFrame(loop);
 </script>
 </body>
