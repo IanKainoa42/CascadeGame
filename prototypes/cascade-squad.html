@@ -367,7 +367,7 @@ function loop(){
         p.trail.push({x:p.x,y:p.y});if(p.trail.length>22)p.trail.shift();
         if((Math.hypot(p.vx,p.vy)<SETTLE&&!bw)||p.life>900||(p.maxlife&&p.life>p.maxlife&&!bw))p.done=true;}   // settle only when slow AND off the rim — a puck touching the rim keeps bouncing
       const settled=proj.filter(p=>p.done);
-      for(const p of settled){const lh=nearestHexWithin(p.x,p.y,HEXR*0.9);if(lh>=0&&p.hx!=null)impactDir.set(lh,{x:p.hx,y:p.hy});splat(p.x,p.y,COLORS[p.team].c);crater(p.x,p.y,p.team,p.val,p.splash);if(p.bs)spent.push({team:p.team,x:p.x,y:p.y,weak:!!p.weak,stamp:p.bturn,vid:p.vid});}   // ONLY Tommy-gun (burst) pucks leave a sandbag blockade; sniper/shotgun shots just paint and vanish
+      for(const p of settled){let lh=nearestHexWithin(p.x,p.y,HEXR*0.9);if(lh<0)lh=nearestHex(p.x,p.y);if(lh>=0){p.x=centers[lh].x;p.y=centers[lh].y;if(p.hx!=null)impactDir.set(lh,{x:p.hx,y:p.hy});}splat(p.x,p.y,COLORS[p.team].c);crater(p.x,p.y,p.team,p.val,p.splash);if(p.bs)spent.push({team:p.team,x:p.x,y:p.y,weak:!!p.weak,stamp:p.bturn,vid:p.vid});}   // ONLY Tommy-gun (burst) pucks leave a sandbag blockade; sniper/shotgun shots just paint and vanish
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
     }
@@ -377,10 +377,10 @@ function loop(){
 }
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 function flash(i){if(cells[i]){cells[i]._boom=true;setTimeout(()=>{if(cells[i])cells[i]._boom=false;},190);}}
-function crater(bx,by,owner,val,splash){let hi=nearestHexWithin(bx,by,HEXR*0.9);if(hi<0)hi=nearestHex(bx,by);if(hi<0)return;   // landed over a void/crack -> deposit on the nearest real hex so the shot still counts
-  if(splash<=0){depositShot(hi,owner,val);flash(hi);return;}
-  const rpx=HEXR*(0.5+splash);
-  for(let i=0;i<cells.length;i++){if(cells[i].isVoid)continue;const d=Math.hypot(centers[i].x-bx,centers[i].y-by);if(d>rpx)continue;depositShot(i,owner,Math.max(1,Math.round(val*(1-0.5*d/rpx))));flash(i);}}
+function crater(bx,by,owner,val,splash){let hi=nearestHexWithin(bx,by,HEXR*0.9);if(hi<0)hi=nearestHex(bx,by);if(hi<0)return;   // landed over a void/crack/gap -> still resolve to the nearest real hex
+  depositShot(hi,owner,val);flash(hi);   // the landing hex ALWAYS takes the full shot — every shot is accounted for
+  if(splash>0){const rpx=HEXR*(0.5+splash);
+    for(let i=0;i<cells.length;i++){if(i===hi||cells[i].isVoid)continue;const d=Math.hypot(centers[i].x-bx,centers[i].y-by);if(d>rpx)continue;depositShot(i,owner,Math.max(1,Math.round(val*(1-0.5*d/rpx))));flash(i);}}}
 function xy(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(CW/r.width),y:(e.clientY-r.top)*(CH/r.height)};}
 cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||replaying||!isHuman(S.current))return;down=xy(e);downmoved=false;pull=null;cv.setPointerCapture(e.pointerId);});
 cv.addEventListener('pointermove',e=>{if(!down||busy)return;const p=xy(e);if(Math.hypot(p.x-down.x,p.y-down.y)>12)downmoved=true;if(downmoved&&S.sel!=null){if(pull==null)pullStart=performance.now();pull=p;}});
