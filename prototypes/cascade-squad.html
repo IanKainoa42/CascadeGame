@@ -52,6 +52,7 @@
     <div class="group"><label>Glide</label><div class="seg" data-group="glide"><button data-v="grip">Grip</button><button data-v="slick">Slick</button><button data-v="ice">Ice</button></div></div>
     <div class="group"><label>Bounce</label><div class="seg" data-group="bounce"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
     <div class="group"><label>Shoot→Move</label><div class="seg" data-group="shootmove"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+    <div class="group"><label>Resolution</label><div class="seg" data-group="resolve"><button data-v="seq">Sequential</button><button data-v="sim">Simultaneous</button></div></div>
     <div class="group"><label>Capture</label><div class="seg" data-group="capture"><button data-v="instant">Instant</button><button data-v="clash">Clash</button></div></div>
     <div class="group"><label>Kills</label><div class="seg" data-group="kills"><button data-v="surround">Surround</button><button data-v="burst">Burst</button><button data-v="both">Both</button></div></div>
     <div class="group"><label>Aim clock</label><div class="seg" data-group="clock"><button data-v="off">Off</button><button data-v="chill">Chill</button><button data-v="normal">Normal</button><button data-v="snappy">Snappy</button></div></div>
@@ -159,13 +160,14 @@ function depositShot(hex,owner,V){const c=cells[hex];if(c.isVoid||V<=0)return;
   else{c.count-=V;if(c.count<=0){const over=-c.count;c.owner=owner;c.count=Math.max(1,over);}}}
 function postDeposit(n,me,V){const c=cells[n];if(c.owner==null||c.count<=0)return{owner:me,count:V};if(c.owner===me)return{owner:me,count:c.count+2*V};const nc=c.count-V;return nc<=0?{owner:me,count:Math.max(1,-nc)}:{owner:c.owner,count:nc};}
 
-let settings={format:'1v1',players:2,board:9,actions:3,walls:10,glide:'slick',bounce:'on',shootmove:'off',squad:'standard',capture:'instant',kills:'both',clock:'chill',seats:[false,true,false,false,false,false]};
+let settings={format:'1v1',players:2,board:9,actions:3,walls:10,glide:'slick',bounce:'on',shootmove:'off',squad:'standard',capture:'instant',kills:'both',clock:'chill',resolve:'seq',seats:[false,true,false,false,false,false]};
 let S=null,units=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,pull=null,pullStart=0,reachSet=new Set(),busy=false,gen=0;
 let impactDir=new Map();   // hex -> {x,y} unit vector of the hit that captured it, so knockback goes the way you were struck
 let flag=null,spent=[],homes=[],orbs=[],coordsG=[],ignite=[],splats=[];
 function splat(x,y,col){const n=4+(Math.random()*3|0);for(let i=0;i<n;i++){const a=Math.random()*7,d=Math.random()*HEXR*0.34;splats.push({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,r:1.6+Math.random()*3,col,t0:Date.now()});}}   // paint splatter on impact
 let carpoolSet=new Set(),groupMoves=new Map(),carpoolMode=false;   // carpool: a connected ally clump can shift as one for 1 action — OFF by default so single moves (de-clumping) always work. carpoolSet=glow hexes, groupMoves: targetHex -> {dest}
 let replayFrames=[],replaying=false,replayLast=0,volleyId=0;
+let simPhase=null,simPlans=[],simOrder=[],simPlanIdx=0;   // SIMULTANEOUS "WeGo": everyone plans, then the whole board resolves at once
 let mp={active:false,isHost:false,peer:null,conns:[],myPlayer:0,roomCode:null},applyingRemote=false;
 const isHuman=t=>{if(mp.active)return !!(S&&t===mp.myPlayer&&!S.ai[t]);return t===0||(S&&!S.ai[t]);};   // MP: this device only drives its own seat; other seats are watched (AI handled by host)
 function aliveUnits(team){return units.filter(u=>u.team===team&&u.alive);}
@@ -218,9 +220,11 @@ function newGame(){
      over:false,winner:null,turns:0,cap:np*80,gen:(S?S.gen+1:1)};
   const _ci=coords.findIndex(c=>c[0]===0&&c[1]===0);flag={hex:_ci>=0?_ci:0,carrier:null,captured:false};
   gen++;busy=false;down=null;pull=null;proj=[];fx=[];orbs=[];ignite=[];splats=[];replayFrames=[];replaying=false;banner.classList.remove('show');
-  beginTurn();
+  simPhase=null;units.forEach(u=>u._stunSkip=false);
+  if(settings.resolve==='sim'&&!mp.active)simBeginPlan();else beginTurn();
 }
 function beginTurn(){
+  simPhase=null;const pb=document.getElementById('pass');if(pb)pb.textContent='End turn';
   S.ap=settings.actions;S.moved=false;S.fired=new Set();const mine=aliveUnits(S.current);const act=mine.find(u=>!u.stun&&u.type!=='shield')||mine.find(u=>!u.stun)||mine[0];S.sel=mine.length?units.indexOf(act):null;renderScore();renderAP();
   if(S.ai[S.current]){reachSet=new Set();
     if(!mp.active||mp.isHost){status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is moving up…`;scheduleAI();}   // in MP only the host runs the AI seats
@@ -267,7 +271,7 @@ function renderScore(){scoreboard.innerHTML='';for(let p=0;p<S.players;p++){cons
   chip.style.boxShadow=(p===S.current&&!S.over)?`0 0 0 1.5px ${col},0 0 16px -4px ${col}`:'none';
   const tag=(FORMATS[settings.format]||FORMATS['1v1']).ally.filter((a,idx)=>idx<S.players).some((a,idx,arr)=>arr.indexOf(a)!==idx)?` T${allyOf(p)+1}`:'';
   chip.innerHTML=`<span class="pdot" style="background:${col}"></span><span>${COLORS[p].n}${tag}</span><span style="opacity:.75">${al}/4</span><span class="you">${S.ai[p]?'AI':'You'}</span>`;scoreboard.appendChild(chip);}}
-function renderAP(){const host=document.getElementById('apdots');if(!host||!S){return;}host.innerHTML='';const max=settings.actions,left=S.over?0:S.ap;
+function renderAP(){const host=document.getElementById('apdots');if(!host||!S){return;}host.innerHTML='';const max=settings.actions,left=S.over?0:(simPhase==='plan'?settings.actions-simPtsUsed(S.current):S.ap);
   for(let i=0;i<max;i++){const d=document.createElement('i');if(i<left)d.className='on';host.appendChild(d);}}
 
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -365,7 +369,7 @@ function loop(){
     if(idx>=replayFrames.length){if(S&&S.over){replayLast=performance.now();idx=0;}else{replaying=false;idx=-1;}}
     if(idx>=0){drawReplayFrame(replayFrames[idx],frac);requestAnimationFrame(loop);return;}}
   if(S){
-    if(pull&&pullStart&&!busy&&!S.over&&isHuman(S.current)&&S.sel!=null&&units[S.sel].alive&&units[S.sel].type!=='shield'&&settings.clock!=='off'&&performance.now()-pullStart>(AIMCLOCK[settings.clock]||1500)){
+    if(pull&&pullStart&&!busy&&!S.over&&simPhase!=='plan'&&isHuman(S.current)&&S.sel!=null&&units[S.sel].alive&&units[S.sel].type!=='shield'&&settings.clock!=='off'&&performance.now()-pullStart>(AIMCLOCK[settings.clock]||1500)){
       const sm=curSpreadMul();const pp=pull;pull=null;pullStart=0;down=null;downmoved=false;firePull(pp,sm);}
     if(proj.length){const wallH=wallUnitHexes(),bounce=settings.bounce!=='off';for(const p of proj){   // bounce off -> pucks SPLATTER where they hit (arrow-style: power sets the distance)
         if(p.wait>0){p.wait--;continue;}   // machine-gun stagger: this puck hasn't fired yet — hold it at the muzzle
@@ -388,6 +392,7 @@ function loop(){
       if(proj.length===0&&busy)onVolley();
     }
     draw();
+    if(simPhase==='plan')drawPlanGhosts();
   }
   requestAnimationFrame(loop);
 }
@@ -401,6 +406,12 @@ function xy(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(C
 cv.addEventListener('pointerdown',e=>{if(!S||S.over||busy||replaying||!isHuman(S.current))return;down=xy(e);downmoved=false;pull=null;cv.setPointerCapture(e.pointerId);});
 cv.addEventListener('pointermove',e=>{if(!down||busy)return;const p=xy(e);if(Math.hypot(p.x-down.x,p.y-down.y)>12)downmoved=true;if(downmoved&&S.sel!=null){if(pull==null)pullStart=performance.now();pull=p;}});
 cv.addEventListener('pointerup',e=>{if(!down){return;}const startPt=down;const up=xy(e);const tap=!downmoved,wasPull=pull,sm=curSpreadMul();down=null;pull=null;pullStart=0;if(busy||!isHuman(S.current)||S.over)return;
+  if(simPhase==='plan'){   // SIMULTANEOUS planning: pull = queue an aim, tap a glowing hex = queue a move, tap a unit = select
+    if(wasPull&&S.sel!=null){const su=units[S.sel];if(su&&su.type!=='shield'&&!su._stunSkip){const ce=centers[su.hex],ax=ce.x-wasPull.x,ay=ce.y-wasPull.y,mm=Math.hypot(ax,ay);if(mm>=12)simQueueFire(Math.atan2(ay,ax),clamp(mm/MAXPULL,0.05,1));}return;}
+    if(tap){const hex=nearestHexWithin(up.x,up.y,HEXR);const u=hex>=0?unitAt(hex):null;
+      if(u&&u.team===S.current&&u.type!=='shield'&&!u._stunSkip){S.sel=units.indexOf(u);reachSet=unitReach(S.sel,false);simStatus();return;}
+      if(hex>=0&&reachSet.has(hex)&&S.sel!=null)simQueueMove(hex);}
+    return;}
   if(wasPull&&S.sel!=null){const su=units[S.sel];if(su&&su.type==='shield'){if(!shieldPivot(su,wasPull,startPt))statusTurn();return;}firePull(wasPull,sm);return;}
   if(tap){const hex=nearestHexWithin(up.x,up.y,HEXR);
     const u=hex>=0?unitAt(hex):null;
@@ -409,6 +420,7 @@ cv.addEventListener('pointerup',e=>{if(!down){return;}const startPt=down;const u
     if(hex>=0&&reachSet.has(hex)&&S.sel!=null){doMove(hex);return;}}
 });
 document.getElementById('pass').addEventListener('click',()=>{if(!S||S.over||busy||replaying||!isHuman(S.current))return;
+  if(simPhase==='plan'){simReady();return;}
   endTurn();});   // movement is optional — you may spend every action firing (or end early)
 function aimSteadyMs(){const c=AIMCLOCK[settings.clock]||1500;return settings.clock==='off'?1600:c*0.85;}
 function aimHoldT(){return (pull&&pullStart)?clamp((performance.now()-pullStart)/aimSteadyMs(),0,1):0;}
@@ -447,7 +459,7 @@ function shieldPivot(u,releasePt,startPt){   // pull one end of the Shield -> it
   cells[hinge].owner=u.team;if(cells[hinge].count<1)cells[hinge].count=1;
   cells[best].owner=u.team;if(cells[best].count<1)cells[best].count=1;
   fx.push({x:centers[best].x,y:centers[best].y,t:Date.now()});S.moved=true;afterAction(1);return true;}
-async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;afterAction();}
+async function onVolley(){const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;if(simPhase==='resolve')simPostChain();else afterAction();}
 function snapCells(){return cells.map(c=>({owner:c.owner,count:c.count,isVoid:c.isVoid,wtype:c.wtype,boom:!!c._boom}));}
 function spawnBurstOrbs(ex){const now=performance.now();for(const i of ex){const oc=cells[i].owner,col=oc!=null?COLORS[oc].c:'#cfe6ff';for(const k of adj[i]){if(cells[k].isVoid)continue;orbs.push({x0:centers[i].x,y0:centers[i].y,x1:centers[k].x,y1:centers[k].y,col,t0:now,dur:185});}}}
 async function animateChain(myGen){replayFrames=[snapCells()];let g=0;while(g++<100000){if(myGen!==gen)return;if(distinctOwners(cells).size<=1)break;const ex=findExploding(cells,adj);if(!ex.length)break;
@@ -543,6 +555,99 @@ function endTurn(){units.forEach(u=>{if(u.alive&&allyOf(u.team)===allyOf(S.curre
   if(S.turns>=S.cap){let w=0,bw=-1;for(let p=0;p<S.players;p++){const a=aliveUnits(p).length;if(a>bw){bw=a;w=p;}}S.over=true;S.winner=w;renderScore();renderAP();showBanner();return;}
   advance();beginTurn();}
 function advance(){let g=0;do{S.current=(S.current+1)%S.players;g++;if(teamAlive(S.current))break;}while(g<S.players*2);}
+
+/* ===================== SIMULTANEOUS RESOLUTION (plan -> lock -> resolve all at once) ===================== */
+function simPtsUsed(t){return simPlans[t]?simPlans[t].move.size+simPlans[t].fire.size:0;}
+function simStatus(){const t=S.current,left=settings.actions-simPtsUsed(t),u=S.sel!=null?units[S.sel]:null;
+  const mv=u&&simPlans[t].move.has(S.sel),fr=u&&simPlans[t].fire.has(S.sel);
+  const tag=u?` · <b>${WEAP[u.type]?WEAP[u.type].label:u.type}</b>${mv?' ⬡move':''}${fr?' ➶aim':''}`:'';
+  status.innerHTML=`<b style="color:${COLORS[t].c}">${COLORS[t].n}</b> — plan your tick: tap a unit, tap a <b style="color:#78d7ff">glowing</b> hex to set a move, drag to set an aim.${tag} · <b>${left}</b> order${left===1?'':'s'} left. Tap <b>Ready ▶</b> when set.`;renderAP();}
+function simBeginPlan(){
+  simPhase='plan';busy=false;down=null;pull=null;reachSet=new Set();carpoolSet=new Set();groupMoves=new Map();
+  units.forEach(u=>{u._stunSkip=!!u.stun;if(u.stun)u.stun=0;});   // a unit stunned by last tick's blast sits this planning round out, then recovers
+  simPlans=[];for(let t=0;t<S.players;t++)simPlans[t]={move:new Map(),fire:new Map(),ready:false};
+  for(let t=0;t<S.players;t++){if(!teamAlive(t)){simPlans[t].ready=true;continue;}if(S.ai[t]){aiPlanTeam(t);simPlans[t].ready=true;}}
+  simOrder=[];for(let t=0;t<S.players;t++)if(teamAlive(t)&&!S.ai[t])simOrder.push(t);
+  simPlanIdx=0;renderScore();renderAP();
+  const pb=document.getElementById('pass');if(pb)pb.textContent='Ready ▶';
+  if(simOrder.length===0){simResolve();return;}
+  simSetPlanner(simOrder[0]);
+}
+function simSetPlanner(t){S.current=t;
+  const orderable=aliveUnits(t).filter(u=>u.type!=='shield'&&!u._stunSkip);
+  S.sel=orderable.length?units.indexOf(orderable[0]):(aliveUnits(t).length?units.indexOf(aliveUnits(t)[0]):null);
+  reachSet=S.sel!=null&&!units[S.sel]._stunSkip&&units[S.sel].type!=='shield'?unitReach(S.sel,false):new Set();
+  renderScore();simStatus();}
+function simQueueMove(hex){const t=S.current,ui=S.sel;if(ui==null)return;const u=units[ui],plan=simPlans[t];if(u.type==='shield'||u._stunSkip)return;
+  if(plan.move.get(ui)===hex){plan.move.delete(ui);simStatus();return;}   // tap the same hex again to cancel the move
+  if(!plan.move.has(ui)&&simPtsUsed(t)>=settings.actions){simStatus();return;}
+  plan.move.set(ui,hex);simStatus();renderAP();}
+function simQueueFire(aim,power){const t=S.current,ui=S.sel;if(ui==null)return;const u=units[ui],plan=simPlans[t];if(u.type==='shield'||u._stunSkip)return;
+  if(!plan.fire.has(ui)&&simPtsUsed(t)>=settings.actions){simStatus();return;}
+  plan.fire.set(ui,{aim,power});simStatus();}
+function simReady(){if(simPhase!=='plan')return;simPlans[S.current].ready=true;simPlanIdx++;
+  if(simPlanIdx<simOrder.length)simSetPlanner(simOrder[simPlanIdx]);else simResolve();}
+function aiPlanTeam(t){const plan=simPlans[t],mine=aliveUnits(t).filter(u=>!u._stunSkip);let pts=settings.actions;
+  // nearest enemy unit to our centroid = the target we cluster fire around
+  let cx2=0,cy2=0;mine.forEach(u=>{cx2+=centers[u.hex].x;cy2+=centers[u.hex].y;});cx2/=(mine.length||1);cy2/=(mine.length||1);
+  let et=null,eb=1e9;for(const u of units){if(!u.alive||allyOf(u.team)===allyOf(t))continue;const d=Math.hypot(centers[u.hex].x-cx2,centers[u.hex].y-cy2);if(d<eb){eb=d;et=u;}}
+  const fired=new Set();
+  if(et){const ring=new Set();for(const th of unitHexes(et))for(const n of adj[th])ring.add(n);
+    const ownedRing=[...ring].filter(n=>!cells[n].isVoid&&cells[n].owner!=null&&allyOf(cells[n].owner)===allyOf(t)&&cells[n].count>0).length;
+    while(pts>0){let bU=null,bT=-1,bS=-1e9;const memo=new Map();
+      for(const u of mine){const ui=units.indexOf(u);if(u.type==='shield'||fired.has(ui))continue;const w=WEAP[u.type];
+        for(const n of ring){if(cells[n].isVoid||unitAt(n))continue;const m=critMass(cells,adj,n),pd=postDeposit(n,t,w.val);let s;
+          if(pd.owner===t&&pd.count>=m)s=120+pd.count;else if(pd.owner===t)s=14+pd.count+ownedRing*9;else s=-12-cells[n].count*0.4;
+          s-=Math.hypot(centers[n].x-centers[u.hex].x,centers[n].y-centers[u.hex].y)*0.02;
+          if(pd.count>=m){const k=n+'|'+w.val;let c=memo.get(k);if(c===undefined){c=aiShotCasualties(n,t,w.val);memo.set(k,c);}s+=c.foes*70-c.mine*260;}
+          if(s>bS){bS=s;bU=u;bT=n;}}}
+      if(!bU||bS<=0)break;const ce=centers[bU.hex],T=centers[bT],ddx=T.x-ce.x,ddy=T.y-ce.y,d=Math.hypot(ddx,ddy);
+      const aim=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.16,P=clamp((d*(1-FR)-2)/18/WEAP[bU.type].powmul+(Math.random()-.5)*0.08,0.06,1);
+      plan.fire.set(units.indexOf(bU),{aim,power:P});fired.add(units.indexOf(bU));pts--;}}
+  // spend leftover orders advancing the units farthest from the target (that aren't firing)
+  const goal=et?centers[et.hex]:{x:boardCx,y:boardCy};
+  const movers=mine.filter(u=>u.type!=='shield'&&!fired.has(units.indexOf(u))).sort((a,b)=>Math.hypot(goal.x-centers[b.hex].x,goal.y-centers[b.hex].y)-Math.hypot(goal.x-centers[a.hex].x,goal.y-centers[a.hex].y));
+  for(const u of movers){if(pts<=0)break;const rs=[...unitReach(units.indexOf(u),false)];if(!rs.length)continue;let best=rs[0],bb=1e9;for(const h of rs){const dd=Math.hypot(centers[h].x-goal.x,centers[h].y-goal.y);if(dd<bb){bb=dd;best=h;}}plan.move.set(units.indexOf(u),best);pts--;}
+}
+function simPushVolley(u,aim,power){const w=WEAP[u.type];volleyId++;const vid=volleyId,ce=centers[u.hex];
+  const hstep=w.hexstep?Math.sqrt(3)*HEXR*(1-(w.fr||FR))/(w.fr||FR):0;
+  for(let s=0;s<w.n;s++){const a=aim+(w.stagger?(Math.random()-.5)*w.spread*2:(s-(w.n-1)/2)*w.spread)+(Math.random()-.5)*0.04,Sp=(2+power*18)*w.powmul+s*hstep;
+    proj.push({x:ce.x,y:ce.y,ox:ce.x,oy:ce.y,vx:Math.cos(a)*Sp,vy:Math.sin(a)*Sp,team:u.team,val:w.val,splash:w.splash,falloff:!!w.falloff,life:0,trail:[],done:false,vid,bturn:S.turns,fromHex:u.hex,wait:w.stagger?s*w.stagger:0,fr:w.fr||null,maxlife:w.maxlife||0,bs:!!w.stagger});}}
+function simResolve(){
+  simPhase='resolve';busy=true;reachSet=new Set();S.sel=null;status.innerHTML='<b>Resolving…</b> everyone fires at once.';
+  // 1) MOVES — all at once; a contested or occupied hex blocks the move (unit stays put). Move-then-fire.
+  const moves=[];for(let t=0;t<S.players;t++)if(simPlans[t])simPlans[t].move.forEach((hex,ui)=>{if(units[ui]&&units[ui].alive&&!units[ui]._stunSkip&&units[ui].type!=='shield')moves.push({ui,hex});});
+  const tgt=new Map();moves.forEach(m=>tgt.set(m.hex,(tgt.get(m.hex)||0)+1));
+  const movingNow=new Set(moves.map(m=>m.ui));
+  const stayers=new Set();units.forEach((u,i)=>{if(u.alive&&!movingNow.has(i))for(const h of unitHexes(u))stayers.add(h);});
+  const ok=moves.filter(m=>tgt.get(m.hex)===1&&!stayers.has(m.hex)&&!(unitAt(m.hex)&&unitAt(m.hex)!==units[m.ui]));
+  ok.forEach(m=>{const u=units[m.ui];u.hex=m.hex;cells[m.hex].owner=u.team;if(cells[m.hex].count<1)cells[m.hex].count=1;fx.push({x:centers[m.hex].x,y:centers[m.hex].y,t:Date.now()});});
+  // 2) VOLLEY — every committed shot launches together from each unit's FINAL position (a unit that dies in the cascade still fired; it's already airborne)
+  proj=[];spent=[];impactDir.clear();let any=false;
+  for(let t=0;t<S.players;t++)if(simPlans[t])simPlans[t].fire.forEach((f,ui)=>{const u=units[ui];if(u&&u.alive&&u.type!=='shield'){simPushVolley(u,f.aim,f.power);any=true;}});
+  if(any)return;   // the projectile loop animates them; when they settle, onVolley() -> simPostChain()
+  (async()=>{const myGen=gen;await animateChain(myGen);if(myGen!==gen)return;simPostChain();})();   // no shots: still resolve any cascade the moves triggered
+}
+function simPostChain(){
+  applyBumps();
+  if(checkFlag())return;
+  if(checkKills())return;
+  S.turns++;
+  if(S.turns>=S.cap){let w=0,bw=-1;for(let p=0;p<S.players;p++){const a=aliveUnits(p).length;if(a>bw){bw=a;w=p;}}S.over=true;S.winner=w;renderScore();renderAP();showBanner();return;}
+  busy=false;simBeginPlan();
+}
+function drawPlanGhosts(){const t=S.current;if(!simPlans[t])return;
+  ctx.save();ctx.lineCap='round';
+  // queued MOVES: dashed trail from the unit to its planned hex
+  simPlans[t].move.forEach((hex,ui)=>{const u=units[ui];if(!u||!u.alive)return;const a=centers[u.hex],b=centers[hex],col=COLORS[t].c;
+    ctx.setLineDash([5,5]);ctx.strokeStyle=hexA(col,.75);ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    ctx.setLineDash([]);hexPath(b.x,b.y,HEXR-8);ctx.fillStyle=hexA(col,.20);ctx.fill();ctx.strokeStyle=hexA(col,.9);ctx.lineWidth=2;ctx.stroke();});
+  // queued FIRES: an aim arrow from the (post-move) muzzle
+  simPlans[t].fire.forEach((f,ui)=>{const u=units[ui];if(!u||!u.alive)return;const mv=simPlans[t].move.get(ui);const o=centers[mv!=null?mv:u.hex],col=COLORS[t].c,len=HEXR*2.2;
+    const ex=o.x+Math.cos(f.aim)*len*f.power*1.3+Math.cos(f.aim)*HEXR,ey=o.y+Math.sin(f.aim)*len*f.power*1.3+Math.sin(f.aim)*HEXR;
+    ctx.setLineDash([]);ctx.strokeStyle=hexA(col,.85);ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(ex,ey);ctx.stroke();
+    const ah=8,aa=Math.atan2(ey-o.y,ex-o.x);ctx.fillStyle=hexA(col,.95);ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-ah*Math.cos(aa-.4),ey-ah*Math.sin(aa-.4));ctx.lineTo(ex-ah*Math.cos(aa+.4),ey-ah*Math.sin(aa+.4));ctx.closePath();ctx.fill();});
+  ctx.restore();}
 function scheduleAI(){const myGen=gen;setTimeout(()=>{if(myGen!==gen||S.over||busy)return;aiAct();},170);}   // snappier AI deliberation between actions
 function aiShotCasualties(n,me,V){   // simulate depositing a shot at hex n and resolving the full cascade; count units that end up on a bursting hex (= killed in Burst/Both modes), split own vs enemy
   if(settings.kills!=='burst'&&settings.kills!=='both')return{mine:0,foes:0};   // surround-only kills aren't burst-driven; nothing to simulate here
