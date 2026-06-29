@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cascade — Games</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100dvh;font:16px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    color:#e7eefc;background:radial-gradient(1200px 700px at 50% -10%,#16213f,#0a0f1e 60%);
+    display:flex;flex-direction:column;align-items:center;padding:max(28px,env(safe-area-inset-top)) 18px 40px}
+  h1{font-size:30px;letter-spacing:.06em;margin:8px 0 2px}
+  p.sub{color:#8e9ab8;margin:0 0 26px;text-align:center}
+  .grid{display:grid;gap:14px;width:100%;max-width:520px}
+  a.card{display:block;text-decoration:none;color:inherit;background:#121a30;border:1px solid #243152;border-radius:16px;
+    padding:18px 18px;transition:transform .08s ease,border-color .12s ease}
+  a.card:hover{transform:translateY(-2px);border-color:#3a5ea8}
+  a.card.feat{background:linear-gradient(180deg,#1b2747,#121a30);border-color:#3a5ea8}
+  .t{font-size:18px;font-weight:700;display:flex;align-items:center;gap:9px}
+  .d{color:#9aa6bd;font-size:14px;margin-top:5px}
+  .tag{font-size:11px;font-weight:700;color:#06121f;background:linear-gradient(180deg,#5ee0f0,#22d3ee);padding:2px 8px;border-radius:999px}
+  footer{color:#54607d;font-size:12px;margin-top:30px}
+</style>
+</head>
+<body>
+  <h1>CASCADE</h1>
+  <p class="sub">Chain-reaction hex tactics. Tap a game to play.</p>
+  <div class="grid">
+    <a class="card feat" href="prototypes/cascade-squad.html">
+      <div class="t">⬡ Cascade · Squad <span class="tag">main</span></div>
+      <div class="d">Pull-and-fire squad tactics — sniper, shotgun, Tommy guns &amp; a mobile shield. Pass-and-play or vs AI.</div>
+    </a>
+    <a class="card" href="prototypes/cascade-hex.html">
+      <div class="t">⬡ Cascade · Hex</div>
+      <div class="d">The original clash-capture chain-reaction game on a hex grid.</div>
+    </a>
+    <a class="card" href="prototypes/warlord.html">
+      <div class="t">⬡ Warlord</div>
+      <div class="d">Hex war-game — capture the enemy Warlord; kills emit a shockwave.</div>
+    </a>
+    <a class="card" href="prototypes/splat-commander.html">
+      <div class="t">⬡ Splat Commander</div>
+      <div class="d">Turn-based squad paintball tactics — cover, fog of war, overwatch.</div>
+    </a>
+  </div>
+  <footer>Best on a phone in landscape. Add to Home Screen for fullscreen.</footer>
+</body>
+</html>
