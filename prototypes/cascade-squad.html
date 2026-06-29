@@ -567,12 +567,12 @@ function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn
   // SHOOT FIRST — all firing happens before any move (shoot-then-move)
   if(!S.moved&&et){const ring=new Set();for(const th of unitHexes(et))for(const n of adj[th])ring.add(n);
     const ownedRing=[...ring].filter(n=>!cells[n].isVoid&&cells[n].owner!=null&&allyOf(cells[n].owner)===allyOf(me)&&cells[n].count>0).length;
-    let bestU=null,bestTgt=-1,bestS=-1e9;
+    let bestU=null,bestTgt=-1,bestS=-1e9;const casMemo=new Map();
     for(const u of mine){if(!canFire(u))continue;const w=WEAP[u.type];
       for(const n of ring){if(cells[n].isVoid||unitAt(n))continue;const m=critMass(cells,adj,n),pd=postDeposit(n,me,w.val);let s;
         if(pd.owner===me&&pd.count>=m)s=120+pd.count;else if(pd.owner===me)s=14+pd.count+ownedRing*9;else s=-12-cells[n].count*0.4;
         s-=Math.hypot(centers[n].x-centers[u.hex].x,centers[n].y-centers[u.hex].y)*0.02;
-        const cas=aiShotCasualties(n,me,w.val);s+=cas.foes*70-cas.mine*260;   // never blow up your own squad; reward catching enemies in the blast
+        if(pd.count>=m){const key=n+'|'+w.val;let cas=casMemo.get(key);if(cas===undefined){cas=aiShotCasualties(n,me,w.val);casMemo.set(key,cas);}s+=cas.foes*70-cas.mine*260;}   // only a deposit that tips its own hex over crit can start a chain -> simulate casualties only then, memoized per hex+value
         if(s>bestS){bestS=s;bestU=u;bestTgt=n;}}}
     if(bestU&&bestS>0){const ce=centers[bestU.hex],T=centers[bestTgt],ddx=T.x-ce.x,ddy=T.y-ce.y,d=Math.hypot(ddx,ddy),aim=Math.atan2(ddy,ddx)+(Math.random()-.5)*0.16,P=clamp((d*(1-FR)-2)/18/WEAP[bestU.type].powmul+(Math.random()-.5)*0.08,0.06,1);S.sel=units.indexOf(bestU);fireUnit(bestU,aim,P);return;}}
   // THEN MOVE — the repositioning closer: run the flag home / grab a loose flag / advance toward the target
