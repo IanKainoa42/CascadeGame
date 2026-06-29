@@ -146,7 +146,8 @@ function postDeposit(n,me,V){const c=cells[n];if(c.owner==null||c.count<=0)retur
 let settings={format:'1v1',players:2,board:9,actions:3,walls:10,glide:'slick',bounce:'on',shootmove:'off',squad:'standard',clock:'chill',seats:[false,true,false,false,false,false]};
 let S=null,units=[],wallHexes=[],proj=[],fx=[],down=null,downmoved=false,pull=null,pullStart=0,reachSet=new Set(),busy=false,gen=0;
 let impactDir=new Map();   // hex -> {x,y} unit vector of the hit that captured it, so knockback goes the way you were struck
-let flag=null,spent=[],homes=[],orbs=[],coordsG=[],ignite=[];
+let flag=null,spent=[],homes=[],orbs=[],coordsG=[],ignite=[],splats=[];
+function splat(x,y,col){const n=4+(Math.random()*3|0);for(let i=0;i<n;i++){const a=Math.random()*7,d=Math.random()*HEXR*0.34;splats.push({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,r:1.6+Math.random()*3,col,t0:Date.now()});}}   // paint splatter on impact
 let carpoolSet=new Set(),groupMoves=new Map(),carpoolMode=false;   // carpool: a connected ally clump can shift as one for 1 action — OFF by default so single moves (de-clumping) always work. carpoolSet=glow hexes, groupMoves: targetHex -> {dest}
 let replayFrames=[],replaying=false,replayLast=0,volleyId=0;
 const isHuman=t=>t===0||(S&&!S.ai[t]);
@@ -169,7 +170,7 @@ function newGame(){
   N=settings.board;FR=GLIDE[settings.glide]||GLIDE.slick;const coords=layout();coordsG=coords;const np=settings.players;const SQUAD=SQUADS[settings.squad]||SQUADS.standard;
   cells=coords.map(()=>({owner:null,count:0,isVoid:false,wtype:0}));
   units=[];
-  for(let t=0;t<np;t++){const ang=Math.PI/2+2*Math.PI*t/np;const bx=boardCx+Math.cos(ang)*boardRad*0.8,by=boardCy+Math.sin(ang)*boardRad*0.8;
+  for(let t=0;t<np;t++){const ang=(np===6?0:Math.PI/2)+2*Math.PI*t/np;const bx=boardCx+Math.cos(ang)*boardRad*0.8,by=boardCy+Math.sin(ang)*boardRad*0.8;   // 6-player formats start in the board's 6 corners (offset 0), not the flat side-midpoints
     const used=[];const occ=h=>units.some(z=>z.hex===h||z.hex2===h);
     for(let u=0;u<SQUAD.length;u++){
       let hx=SQUAD[u]==='shield'
@@ -198,7 +199,7 @@ function newGame(){
   S={players:np,current:0,ai:settings.seats.slice(0,np),ap:settings.actions,sel:null,moved:false,fired:new Set(),
      over:false,winner:null,turns:0,cap:np*80,gen:(S?S.gen+1:1)};
   const _ci=coords.findIndex(c=>c[0]===0&&c[1]===0);flag={hex:_ci>=0?_ci:0,carrier:null,captured:false};
-  gen++;busy=false;down=null;pull=null;proj=[];fx=[];orbs=[];ignite=[];replayFrames=[];replaying=false;banner.classList.remove('show');
+  gen++;busy=false;down=null;pull=null;proj=[];fx=[];orbs=[];ignite=[];splats=[];replayFrames=[];replaying=false;banner.classList.remove('show');
   beginTurn();
 }
 function beginTurn(){
@@ -316,6 +317,7 @@ function draw(){
     const rg=ctx.createRadialGradient(x-1,y-1,0,x,y,7);rg.addColorStop(0,'#fff');rg.addColorStop(.5,o.col);rg.addColorStop(1,hexA(o.col,0));ctx.fillStyle=rg;ctx.beginPath();ctx.arc(x,y,6.5,0,7);ctx.fill();ctx.fillStyle=o.col;ctx.beginPath();ctx.arc(x,y,2.6,0,7);ctx.fill();}
   for(let i=ignite.length-1;i>=0;i--){const o=ignite[i],age=performance.now()-o.t0;if(age>950){ignite.splice(i,1);continue;}const a=1-age/950,r=HEXR*0.4+age*0.05;ctx.strokeStyle=`rgba(255,238,170,${a*0.9})`;ctx.lineWidth=3*a+0.5;ctx.beginPath();ctx.arc(o.x,o.y-6,r,0,7);ctx.stroke();ctx.fillStyle=`rgba(255,234,150,${a})`;ctx.font='bold 15px ui-sans-serif';ctx.textAlign='center';ctx.fillText('✸',o.x,o.y-1);ctx.textAlign='left';}
   for(let i=fx.length-1;i>=0;i--){const f=fx[i],age=Date.now()-f.t;if(age>320){fx.splice(i,1);continue;}const a=1-age/320,r=4+age*0.07;ctx.strokeStyle=`rgba(190,225,255,${a*0.85})`;ctx.lineWidth=2.4*a+0.4;ctx.beginPath();ctx.arc(f.x,f.y,r,0,7);ctx.stroke();}
+  for(let i=splats.length-1;i>=0;i--){const s=splats[i],age=Date.now()-s.t0;if(age>460){splats.splice(i,1);continue;}const a=1-age/460;ctx.fillStyle=hexA(s.col,a*0.85);ctx.beginPath();ctx.arc(s.x,s.y,s.r*(0.6+0.4*a),0,7);ctx.fill();}   // paint splatters fade in place
 }
 function drawUnit(x,y,col,type){ctx.save();ctx.translate(x,y);const R=HEXR*0.5;
   ctx.fillStyle=col;ctx.strokeStyle='#06141a';ctx.lineWidth=1.5;
@@ -349,16 +351,17 @@ function loop(){
         {const spd=Math.hypot(p.vx,p.vy);if(spd>SETTLE){p.hx=p.vx/spd;p.hy=p.vy/spd;}}   // remember travel heading -> direct-hit knockback direction
         for(const wi of wallHexes){const wc=centers[wi];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.9){const wt=cells[wi].wtype||0;   // 0.9 closes the edge-gaps so pucks stop threading between adjacent walls
           let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.x=wc.x+nx*HEXR*0.94;p.y=wc.y+ny*HEXR*0.94;
+          splat(p.x,p.y,COLORS[p.team].c);
           if(!bounce){p.vx=p.vy=0;p.done=true;fx.push({x:p.x,y:p.y,t:Date.now()});break;}
           const kk=wt===1?1.3:WALLK;p.vx=(p.vx-2*dot*nx)*kk;p.vy=(p.vy-2*dot*ny)*kk;if(wt===1){const sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}fx.push({x:p.x,y:p.y,t:Date.now()});}break;}}
-        for(const sh of wallH){if(sh===p.fromHex)continue;const wc=centers[sh];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.66){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.x=wc.x+nx*HEXR*0.66;p.y=wc.y+ny*HEXR*0.66;if(!bounce){p.vx=p.vy=0;p.done=true;fx.push({x:p.x,y:p.y,t:Date.now()});break;}p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // Shield + teammates connected to it = a wall line
-        for(const sm of spent){if(sm.vid===p.vid)continue;const sr=HEXR*0.3,d=Math.hypot(p.x-sm.x,p.y-sm.y);if(d<sr){const nx=(p.x-sm.x)/(d||1),ny=(p.y-sm.y)/(d||1),dot=p.vx*nx+p.vy*ny;p.x=sm.x+nx*sr;p.y=sm.y+ny*sr;if(!bounce){p.vx=p.vy=0;p.done=true;fx.push({x:p.x,y:p.y,t:Date.now()});break;}if(dot<0){p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;}fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // spent pucks = temporary bumpers
+        for(const sh of wallH){if(sh===p.fromHex)continue;const wc=centers[sh];if(Math.hypot(p.x-wc.x,p.y-wc.y)<HEXR*0.66){let nx=p.x-wc.x,ny=p.y-wc.y,L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;const dot=p.vx*nx+p.vy*ny;p.x=wc.x+nx*HEXR*0.66;p.y=wc.y+ny*HEXR*0.66;splat(p.x,p.y,COLORS[p.team].c);if(!bounce){p.vx=p.vy=0;p.done=true;fx.push({x:p.x,y:p.y,t:Date.now()});break;}p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // Shield + teammates connected to it = a wall line
+        for(const sm of spent){if(sm.vid===p.vid)continue;const sr=HEXR*0.3,d=Math.hypot(p.x-sm.x,p.y-sm.y);if(d<sr){const nx=(p.x-sm.x)/(d||1),ny=(p.y-sm.y)/(d||1),dot=p.vx*nx+p.vy*ny;p.x=sm.x+nx*sr;p.y=sm.y+ny*sr;splat(p.x,p.y,COLORS[p.team].c);if(!bounce){p.vx=p.vy=0;p.done=true;fx.push({x:p.x,y:p.y,t:Date.now()});break;}if(dot<0){p.vx=(p.vx-2*dot*nx)*WALLK;p.vy=(p.vy-2*dot*ny)*WALLK;}fx.push({x:p.x,y:p.y,t:Date.now()});break;}}   // spent pucks = temporary bumpers
         let over=0,bw=null;for(const w of boardWalls){const s=(p.x-boardCx)*w.nx+(p.y-boardCy)*w.ny-w.d;if(s>over){over=s;bw=w;}}
         if(bw){const dot=p.vx*bw.nx+p.vy*bw.ny;if(dot>0){p.vx=(p.vx-2*dot*bw.nx)*RIMB;p.vy=(p.vy-2*dot*bw.ny)*RIMB;let sm=Math.hypot(p.vx,p.vy);if(sm>SPDCAP){p.vx*=SPDCAP/sm;p.vy*=SPDCAP/sm;}else if(sm<RIMFLOOR){const f=RIMFLOOR/(sm||1);p.vx*=f;p.vy*=f;}fx.push({x:p.x,y:p.y,t:Date.now()});}p.x-=bw.nx*(over+0.8);p.y-=bw.ny*(over+0.8);}   // the PERIMETER RIM ALWAYS bounces (even with Bounce Off) and floors the rebound speed — a shot never dies in the gutter; it caroms in until it splatters on a wall or body
         p.trail.push({x:p.x,y:p.y});if(p.trail.length>22)p.trail.shift();
         if((Math.hypot(p.vx,p.vy)<SETTLE&&!bw)||p.life>900||(p.maxlife&&p.life>p.maxlife&&!bw))p.done=true;}   // settle only when slow AND off the rim — a puck touching the rim keeps bouncing
       const settled=proj.filter(p=>p.done);
-      for(const p of settled){const lh=nearestHexWithin(p.x,p.y,HEXR*0.9);if(lh>=0&&p.hx!=null)impactDir.set(lh,{x:p.hx,y:p.hy});crater(p.x,p.y,p.team,p.val,p.splash);if(p.bs)spent.push({team:p.team,x:p.x,y:p.y,weak:!!p.weak,stamp:p.bturn,vid:p.vid});}   // ONLY Tommy-gun (burst) pucks leave a sandbag blockade; sniper/shotgun shots just paint and vanish
+      for(const p of settled){const lh=nearestHexWithin(p.x,p.y,HEXR*0.9);if(lh>=0&&p.hx!=null)impactDir.set(lh,{x:p.hx,y:p.hy});splat(p.x,p.y,COLORS[p.team].c);crater(p.x,p.y,p.team,p.val,p.splash);if(p.bs)spent.push({team:p.team,x:p.x,y:p.y,weak:!!p.weak,stamp:p.bturn,vid:p.vid});}   // ONLY Tommy-gun (burst) pucks leave a sandbag blockade; sniper/shotgun shots just paint and vanish
       proj=proj.filter(p=>!p.done);
       if(proj.length===0&&busy)onVolley();
     }
@@ -437,6 +440,8 @@ function knockUnit(u,dir,stun){   // shove a unit up to 2 hexes along dir; retur
       if(dot>bd){bd=dot;best=k;}}
     return best;};
   let cur=u.hex;
+  if(dir){let bi=-1,bd=-2;for(let k=0;k<DIRS.length;k++){const[dq,dr]=DIRS[k],vx=Math.sqrt(3)*(dq+dr/2),vy=1.5*dr,L=Math.hypot(vx,vy)||1,dot=(vx*dir.x+vy*dir.y)/L;if(dot>bd){bd=dot;bi=k;}}
+    if(bi>=0&&bd>0.4){const[dq,dr]=DIRS[bi];if(hexShift(u.hex,dq,dr)<0){const c=centers[u.hex];u.alive=false;for(let s=0;s<8;s++)splat(c.x+Math.cos(s*0.8)*HEXR*0.5,c.y+Math.sin(s*0.8)*HEXR*0.5,COLORS[u.team].c);fx.push({x:c.x,y:c.y,t:Date.now()});return true;}}}   // pushed straight at the rim with nowhere on-board to land -> knocked clean off the edge of the map
   if(dir)for(let s=0;s<2;s++){const n=stepDir(cur,dir.x,dir.y,false);if(n<0)break;cur=n;}   // up to 2 hexes along the hit
   if(cur===u.hex){const n=stepDir(u.hex,dir?dir.x:0,dir?dir.y:0,true);if(n>=0)cur=n;}   // blocked straight back -> at least topple off the captured tile if anywhere is open
   if(cur!==u.hex){u.hex=cur;if(cells[cur].count<1){cells[cur].owner=u.team;cells[cur].count=1;}fx.push({x:centers[cur].x,y:centers[cur].y,t:Date.now()});if(stun)u.stun=1;return true;}
