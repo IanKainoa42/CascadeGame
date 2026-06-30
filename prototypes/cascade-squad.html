@@ -245,6 +245,7 @@ function selReach(){if(S.sel==null)return new Set();const u=units[S.sel];
   const r=pathReach(S.sel,MOVERANGE);
   if(simPhase!=='plan'&&S.ap>=2)for(const k of adj[u.hex])if(enemyOn(k,u.team)&&!unitAt(k))r.add(k);   // adjacent enemy ground still crossable for 2 actions
   return r;}
+function muzzleHex(ui){if(ui==null)return -1;if(simPhase==='plan'&&S&&simPlans[S.current]){const mv=simPlans[S.current].move.get(ui);if(mv)return mv.dest;}return units[ui].hex;}   // in sim planning a queued move hasn't happened yet — aim from where the trooper WILL stand
 function refreshReach(){reachSet=selReach();carpoolSet=new Set();groupMoves=new Map();
   if(S.sel!=null&&carpoolMode&&!units[S.sel].stun){const grp=connectedGroup(S.sel);
     if(grp.size>=2){const u=units[S.sel];for(const[dq,dr]of DIRS){const dest=groupShift(grp,dq,dr);if(!dest)continue;const t=hexShift(u.hex,dq,dr);if(t>=0){reachSet.add(t);carpoolSet.add(t);groupMoves.set(t,{dest});}}}}}
@@ -337,7 +338,7 @@ function draw(){
     ctx.strokeStyle='#caa23a';ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(px,py+11);ctx.lineTo(px,py-13);ctx.stroke();
     ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(px,py-13);ctx.lineTo(px+16,py-9);ctx.lineTo(px,py-4.5);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=1;ctx.stroke();}
   // pull aim preview
-  if(pull&&!busy&&isHuman(S.current)&&!S.over&&S.sel!=null&&units[S.sel].type!=='shield'){const u=units[S.sel],ce=centers[u.hex],dx=ce.x-pull.x,dy=ce.y-pull.y,m=Math.min(Math.hypot(dx,dy),MAXPULL),dir=Math.atan2(dy,dx),power=clamp(m/MAXPULL,0.05,1),col=COLORS[u.team].c;
+  if(pull&&!busy&&isHuman(S.current)&&!S.over&&S.sel!=null&&units[S.sel].type!=='shield'){const u=units[S.sel],ce=centers[muzzleHex(S.sel)],dx=ce.x-pull.x,dy=ce.y-pull.y,m=Math.min(Math.hypot(dx,dy),MAXPULL),dir=Math.atan2(dy,dx),power=clamp(m/MAXPULL,0.05,1),col=COLORS[u.team].c;
     ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=2;ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(ce.x,ce.y);ctx.lineTo(pull.x,pull.y);ctx.stroke();ctx.setLineDash([]);
     const al=24+power*HEXR*2.6,ax=ce.x+Math.cos(dir)*al,ay=ce.y+Math.sin(dir)*al,w=WEAP[u.type];
     const sm=curSpreadMul();
@@ -426,7 +427,7 @@ cv.addEventListener('pointermove',e=>{if(!down)return;const p=xy(e);if(Math.hypo
 cv.addEventListener('pointerup',e=>{if(!down){return;}const startPt=down;const up=xy(e);const tap=!downmoved,wasPull=pull,sm=curSpreadMul();const wasPath=pathDrag,path=dragPath.slice();down=null;pull=null;pullStart=0;pathDrag=false;dragPath=[];if(busy||!isHuman(S.current)||S.over)return;
   if(wasPath){if(path.length>1){if(simPhase==='plan')simQueuePath(path);else doPathMove(path);}else{(simPhase==='plan'?simStatus:statusTurn)();}return;}   // released a grab-drag: walk the traced path (a no-move grab just selects)
   if(simPhase==='plan'){   // SIMULTANEOUS planning: pull = queue an aim, tap a glowing hex = queue a move, tap a unit = select
-    if(wasPull&&S.sel!=null){const su=units[S.sel];if(su&&su.type!=='shield'&&!su._stunSkip){const ce=centers[su.hex],ax=ce.x-wasPull.x,ay=ce.y-wasPull.y,mm=Math.hypot(ax,ay);if(mm>=12)simQueueFire(Math.atan2(ay,ax),clamp(mm/MAXPULL,0.05,1));}return;}
+    if(wasPull&&S.sel!=null){const su=units[S.sel];if(su&&su.type!=='shield'&&!su._stunSkip){const ce=centers[muzzleHex(S.sel)],ax=ce.x-wasPull.x,ay=ce.y-wasPull.y,mm=Math.hypot(ax,ay);if(mm>=12)simQueueFire(Math.atan2(ay,ax),clamp(mm/MAXPULL,0.05,1));}return;}
     if(tap){const hex=nearestHexWithin(up.x,up.y,HEXR);const u=hex>=0?unitAt(hex):null;
       if(u&&u.team===S.current&&u.type!=='shield'&&!u._stunSkip){S.sel=units.indexOf(u);reachSet=selReach();simStatus();return;}
       if(hex>=0&&reachSet.has(hex)&&S.sel!=null)simQueueMove(hex);}
