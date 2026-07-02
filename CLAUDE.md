@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A collection of self-contained browser games plus a Capacitor wrapper that ships one of them (Cascade) as a universal iOS app. There is **no build step, framework, bundler, package manager, or test suite for the games themselves** — every game is a single `.html` file with inline `<style>` and `<script>` and zero dependencies. Edit the file, refresh the browser.
+A collection of self-contained browser games plus a Capacitor wrapper that ships one of them (Cascade) as a universal iOS app. There is **no build step, framework, bundler, package manager, or test suite for the games themselves** — every game is a single `.html` file with inline `<style>` and `<script>` and zero dependencies (the one exception: `cascade-squad.html` loads `peerjs` from a CDN `<script>` tag for its online multiplayer). Edit the file, refresh the browser.
+
+`index.html` at the repo root is a static landing page linking out to the playable prototypes — update it when adding or renaming a game that should be publicly reachable.
 
 ## Running and "building"
 
@@ -30,13 +32,15 @@ There are **two distinct game families** here that happen to share a hex-grid su
 
 This engine is **duplicated, not imported** — there is no shared module. A fix to the cascade resolution logic must be applied to each file that contains it. `app/www/index.html` is effectively `cascade-hex.html` minus the dev/tuning controls; keep them in sync when changing shared mechanics.
 
+`cascade-squad.html` builds a full squad-tactics game on top of the shared engine and is by far the largest/most active file (~100KB). Beyond the cascade board, it layers on: unit combat (weapon table `WEAP` — sniper/shotgun/burst pucks fired by pull-back aiming, physics-simulated like `cascade-artillery.html`; `shield` units can't fire but block shots and can pivot/push), a per-turn action-point economy with optional drag-a-path movement (`MOVERANGE`), CTF win condition (grab the center `flag`, carry it to your team's `homes` hex), configurable kill rules (`surround` vs `burst` vs `both`), two turn-resolution modes (`Sequential` — one player acts at a time; `Simultaneous`/"WeGo" — every seat plans in secret, then all moves+shots resolve together, see the `sim*` functions), and online multiplayer (PeerJS, host/join by room code, turn-authoritative full-state sync — see the `mp` object and `mpSync()`). Read the in-file "How to play" `<details>` block for current rules text before changing mechanics; it's kept in sync with behavior.
+
 ### 2. Standalone tactical games (separate codebases)
 
 These do **not** use the cascade engine and share nothing but the hex/DIRS helpers:
 
-- `prototypes/splat-commander.html` — SPLAT: turn-based squad paintball tactics (unit classes, fog of war, cover, hit-probability, overwatch). Canvas-rendered.
+- `prototypes/splat-commander.html` — SPLAT: turn-based squad paintball tactics (unit classes, fog of war, cover, hit-probability, **overwatch reaction-fire**). Canvas-rendered. This is the closest existing prior art for any facing/line-of-sight/reaction-fire mechanic — check its overwatch implementation before building a new one from scratch elsewhere.
 - `prototypes/warlord.html` — WARLORD hex war-game; capture the enemy Warlord, kills emit a shockwave. **Design spec is `design/WARLORD.md`** — read it before changing rules; the doc is the source of truth and lists open playtest levers.
-- `prototypes/cascade-artillery.html`, `prototypes/cascade-squad.html` — physics/aiming experiments (canvas, `requestAnimationFrame`, puck velocity/deflection).
+- `prototypes/cascade-artillery.html` — physics/aiming experiment (canvas, `requestAnimationFrame`, puck velocity/deflection) that `cascade-squad.html`'s weapon-fire physics was built on.
 
 ## Rendering: DOM vs canvas
 
