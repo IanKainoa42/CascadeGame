@@ -1,6 +1,6 @@
-# Cascade Squad — iPhone + iPad app
+# Hex Squad — iPhone + iPad app
 
-This folder is a ready-to-build **Capacitor** project that wraps **Cascade Squad** (hex squad tactics on a chain-reaction battlefield) into a real, universal native iOS app you can submit to the App Store. Bundle id: `com.ianrichardson.cascadesquad`.
+This folder is a ready-to-build **Capacitor** project that wraps **Hex Squad** (hex squad tactics on a chain-reaction battlefield) into a real, universal native iOS app you can submit to the App Store. Bundle id: `com.ianrichardson.hexsquad`.
 
 > **Security note — app-bound domains.** `capacitor.config.json` sets `limitsNavigationsToAppBoundDomains: false` (Capacitor's default; the pre-Squad config had hardened it to `true`, but that was never build-tested). Rationale: the app loads only local content and never navigates anywhere, but multiplayer needs the PeerJS signaling websocket (`0.peerjs.com`) plus WebRTC to arbitrary peers, and app-bound-domain restrictions are a known source of silent webview breakage for exactly that kind of traffic. **Ship-week TODO:** test Host/Join with the flag set to `true`; if signaling still works, re-enable it and keep the hardening.
 

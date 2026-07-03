@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A collection of self-contained browser games plus a Capacitor wrapper that ships **Cascade Squad** (`com.ianrichardson.cascadesquad`) as a universal iOS app. There is **no build step, framework, bundler, package manager, or test suite for the games themselves** — every game is a single `.html` file with inline `<style>` and `<script>` and zero dependencies (the one exception: `cascade-squad.html` loads `peerjs` from a CDN `<script>` tag for its online multiplayer; the app bundles it locally as `app/www/peerjs.min.js`). Edit the file, refresh the browser.
+A collection of self-contained browser games plus a Capacitor wrapper that ships **Hex Squad** (`com.ianrichardson.hexsquad`) as a universal iOS app. There is **no build step, framework, bundler, package manager, or test suite for the games themselves** — every game is a single `.html` file with inline `<style>` and `<script>` and zero dependencies (the one exception: `cascade-squad.html` loads `peerjs` from a CDN `<script>` tag for its online multiplayer; the app bundles it locally as `app/www/peerjs.min.js`). Edit the file, refresh the browser.
 
 `index.html` at the repo root is a static landing page linking out to the playable prototypes — update it when adding or renaming a game that should be publicly reachable.
 
