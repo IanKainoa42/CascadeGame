@@ -739,7 +739,7 @@ function aiAct(){const me=S.current,mine=aliveUnits(me);if(!mine.length){endTurn
     if(mu2){const rs=[...pathReach(units.indexOf(mu2),MOVERANGE)];let best=rs[0],bb=1e9;for(const h of rs){const d=Math.hypot(centers[h].x-goal.x,centers[h].y-goal.y);if(d<bb){bb=d;best=h;}}S.sel=units.indexOf(mu2);doMove(best);return;}}
   endTurn();
 }
-function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;bannerSub.textContent=(flag&&flag.captured)?'Captured the flag!':'Last squad standing.';banner.classList.add('show');
+function showBanner(){const w=S.winner;bannerTitle.textContent=`${COLORS[w].n} wins`;bannerTitle.style.color=COLORS[w].c;bannerSub.textContent=(flag&&flag.captured)?'Captured the flag!':'Last squad standing.';document.getElementById('bannerBtn').textContent=(mp.active&&!mp.isHost)?'Waiting for host — tap to watch':'Play again';banner.classList.add('show');
   if(replayFrames&&replayFrames.length>1){replaying=true;replayLast=performance.now();}
   mpSync();}   // victory screen: loop the final blast behind the banner
 
@@ -756,7 +756,7 @@ function paintCarpoolBtn(){carpoolBtn.textContent=`🚗 Carpool: ${carpoolMode?'
 carpoolBtn.addEventListener('click',()=>{carpoolMode=!carpoolMode;paintCarpoolBtn();if(S&&!busy&&!S.over&&isHuman(S.current)){refreshReach();statusTurn();}});
 paintCarpoolBtn();
 document.getElementById('newGame').addEventListener('click',newGame);
-document.getElementById('bannerBtn').addEventListener('click',newGame);
+document.getElementById('bannerBtn').addEventListener('click',()=>{if(mp.active&&!mp.isHost){banner.classList.remove('show');return;}newGame();});   // a joiner can dismiss to spectate; only the host restarts
 
 /* ===================== MULTIPLAYER (PeerJS, turn-authoritative full-state sync) ===================== */
 const mpStatus=document.getElementById('mpStatus');
@@ -779,7 +779,7 @@ function mpApply(snap){applyingRemote=true;try{
   flag=snap.flag?{hex:snap.flag.hex,carrier:snap.flag.carrier,captured:!!snap.flag.captured}:null;
   spent=snap.spent.map(a=>({team:a[0],x:a[1],y:a[2],weak:!!a[3],stamp:a[4],vid:a[5]}));
   wallHexes=snap.wallHexes.slice();homes=snap.homes.slice();
-  gen++;busy=false;proj=[];pull=null;down=null;impactDir.clear();renderSeats();renderScore();renderAP();
+  gen++;busy=false;proj=[];pull=null;down=null;impactDir.clear();renderSeats();renderScore();renderAP();banner.classList.remove('show');   // clear any stale win banner (host started a new game); showBanner below re-shows it if this state is still over
   if(S.over){showBanner();}
   else if(S.ai[S.current]){reachSet=new Set();if(mp.isHost){status.innerHTML=`<b>${COLORS[S.current].n}</b> (AI) is moving up…`;scheduleAI();}else status.innerHTML=`<b style="color:${COLORS[S.current].c}">${COLORS[S.current].n}</b> (AI)…`;}
   else if(isHuman(S.current)){refreshReach();statusTurn();}
