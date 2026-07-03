@@ -1,8 +1,8 @@
 {
-  "name": "cascade",
+  "name": "cascade-squad",
   "version": "1.0.0",
   "private": true,
-  "description": "Cascade — an abstract chain-reaction strategy game (hex board, clash capture). Universal iPhone + iPad app via Capacitor.",
+  "description": "Cascade Squad — hex squad tactics on a living chain-reaction battlefield. Universal iPhone + iPad app via Capacitor.",
   "scripts": {
     "ios:add": "cap add ios",
     "ios:assets": "capacitor-assets generate --ios --iconBackgroundColor '#080c18' --iconBackgroundColorDark '#080c18' --splashBackgroundColor '#080c18' --splashBackgroundColorDark '#080c18'",

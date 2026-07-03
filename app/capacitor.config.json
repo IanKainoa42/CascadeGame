@@ -1,11 +1,11 @@
 {
-  "appId": "com.YOURNAME.cascade",
-  "appName": "Cascade",
+  "appId": "com.ianrichardson.cascadesquad",
+  "appName": "Cascade Squad",
   "webDir": "www",
   "backgroundColor": "#080c18",
   "ios": {
     "backgroundColor": "#080c18",
     "contentInset": "always",
-    "limitsNavigationsToAppBoundDomains": true
+    "limitsNavigationsToAppBoundDomains": false
   }
 }
