@@ -11,47 +11,100 @@
 <meta name="format-detection" content="telephone=no" />
 <title>Cascade Squad</title>
 <style>
-  :root{--bg:#080c18;--panel:#0e1426;--panel2:#131b30;--ink:#e8edf9;--muted:#8e9ab8;--line:rgba(255,255,255,.08)}
-  *{box-sizing:border-box}html,body{margin:0;min-height:100%}
-  body{background:radial-gradient(1200px 700px at 18% -10%,#11203f 0%,transparent 55%),radial-gradient(1000px 600px at 112% 8%,#2a1033 0%,transparent 50%),var(--bg);
-    color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;display:flex;justify-content:center;
-    padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(36px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
-    background-attachment:fixed;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:manipulation}
-  .btn,.seg button,.seat,details.help summary{touch-action:manipulation}
-  .wrap{width:100%;max-width:880px}
-  header.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-  h1{font-size:22px;letter-spacing:.2em;margin:0;font-weight:800;background:linear-gradient(90deg,#22d3ee,#a78bfa 60%,#fb7185);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .tag{color:var(--muted);font-size:12.5px}
-  .controls{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin:11px 0 8px}
-  .group{display:flex;align-items:center;gap:7px}.group>label{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
-  .seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:9px;overflow:hidden;flex-wrap:wrap}
-  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);padding:6px 9px;font:inherit;font-size:12px;cursor:pointer}
-  .seg button+button{border-left:1px solid var(--line)}.seg button.active{background:linear-gradient(180deg,#243152,#1a2440);color:#fff;font-weight:600}
-  .btn{appearance:none;border:0;border-radius:9px;cursor:pointer;color:#06121f;font:inherit;font-weight:700;font-size:13px;padding:8px 14px;background:linear-gradient(180deg,#5ee0f0,#22d3ee)}
-  .btn.ghost{background:var(--panel2);color:#cfe0ff;border:1px solid var(--line)}
-  .btn.ghost.active{background:linear-gradient(180deg,#f5c85a,#e0a93d);color:#2a1c06;border-color:#f5c85a}
-  .players{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
-  .pchip{display:flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-size:13px;border:1px solid transparent}
-  .pchip .pdot{width:11px;height:11px;border-radius:50%;box-shadow:0 0 8px currentColor}.pchip.cur{font-weight:700}.pchip.dead{opacity:.3;text-decoration:line-through}.pchip .you{font-size:10px;opacity:.7}
-  .stage{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0a1020}
-  canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
-  .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,rgba(6,10,20,.28),rgba(6,10,20,.64));z-index:20}
-  .banner.show{display:flex}.banner h2{margin:0;font-size:30px;text-shadow:0 2px 14px #000,0 0 30px rgba(0,0,0,.85)}.banner p{margin:0;color:#dbe6ff;text-shadow:0 1px 8px #000}
-  .barrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 2px 0}
-  .apwrap{display:flex;align-items:center;gap:7px}.apwrap .aplab{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
-  .ap{display:inline-flex;gap:4px}.ap i{width:11px;height:11px;border-radius:50%;background:#2a3450;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}.ap i.on{background:radial-gradient(circle at 35% 30%,#bff0ff,#22d3ee);box-shadow:0 0 8px -1px #22d3ee}
-  .status{min-height:1.4em;margin:9px 2px 0;color:#cfd8ef;font-size:13.5px}.status b{color:#fff}
-  details.help{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 16px}
-  details.help summary{cursor:pointer;padding:11px 0;font-weight:600;color:#dbe3f6;list-style:none}details.help summary::-webkit-details-marker{display:none}
-  details.help summary::before{content:"▸ ";color:var(--muted)}details.help[open] summary::before{content:"▾ "}
-  .help ul{margin:.2em 0 1em;padding-left:1.1em;color:#c4cee6}.help li{margin:.45em 0}.help .k{color:#22d3ee;font-weight:600}
-  footer{color:var(--muted);font-size:12px;margin-top:12px;text-align:center}
+  @font-face{font-family:'Chakra Petch';src:url('fonts/chakra-petch-500.woff2') format('woff2');font-weight:500;font-display:swap}
+  @font-face{font-family:'Chakra Petch';src:url('fonts/chakra-petch-600.woff2') format('woff2');font-weight:600;font-display:swap}
+  @font-face{font-family:'Chakra Petch';src:url('fonts/chakra-petch-700.woff2') format('woff2');font-weight:700;font-display:swap}
+  :root{--void:#04060d;--panel:#0c1322;--panel2:#121a2e;--ink:#e9eefb;--muted:#8b97b5;--line:rgba(146,176,255,.13);
+    --cyan:#22d3ee;--rose:#fb7185;--gold:#f5c85a;
+    --bg:var(--void);
+    --sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right)}
+  *{box-sizing:border-box}html,body{margin:0;height:100%}
+  body{position:fixed;inset:0;overflow:hidden;background:var(--void);color:var(--ink);
+    font:500 15px/1.5 'Chakra Petch',ui-sans-serif,system-ui,-apple-system,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:manipulation}
+  .btn,.seg button,details summary{touch-action:manipulation}
+  /* signature: chamfered hex-cut plates — the UI borrows the board's geometry */
+  .plate,.btn,.seg,.stage{clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+
+  /* ================= DEPLOY SCREEN ================= */
+  #deploy{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:calc(var(--sat) + 22px) max(18px,var(--sar)) calc(var(--sab) + 26px) max(18px,var(--sal));
+    background:radial-gradient(900px 520px at 50% -14%,#0c1a38 0%,transparent 62%),var(--void)}
+  #deploy::before{content:"";position:fixed;inset:0;pointer-events:none;
+    background-image:radial-gradient(rgba(148,178,255,.10) 1.2px,transparent 1.4px),radial-gradient(rgba(148,178,255,.07) 1.2px,transparent 1.4px);
+    background-size:44px 76px,44px 76px;background-position:0 0,22px 38px}
+  body.in-game #deploy{display:none}
+  .dwrap{position:relative;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:13px}
+  .lockup{margin:5vh 0 12px}
+  .eyebrow{display:block;color:var(--muted);letter-spacing:.55em;font-size:13px;font-weight:600}
+  .lockup h1{margin:2px 0 0;font-size:clamp(58px,17vw,86px);line-height:.95;font-weight:700;letter-spacing:.01em;color:var(--ink)}
+  .lockup .bar{width:118px;height:8px;margin-top:14px;background:linear-gradient(90deg,var(--cyan),var(--rose));clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+  .tag{display:block;color:var(--muted);font-size:12px;letter-spacing:.22em;text-transform:uppercase;margin-top:12px}
+  .btn{appearance:none;border:0;cursor:pointer;color:#04121a;font:700 13px/1 'Chakra Petch',sans-serif;text-transform:uppercase;letter-spacing:.12em;padding:11px 16px;background:linear-gradient(180deg,#67e4f3,var(--cyan))}
+  .btn:active{filter:brightness(1.15)}
+  .btn.big{width:100%;padding:17px 16px;font-size:16px}
+  .btn.ghost{background:var(--panel2);color:#cfe0ff;box-shadow:inset 0 0 0 1px var(--line)}
+  .btn.ghost.active{background:linear-gradient(180deg,var(--gold),#e0a93d);color:#2a1c06;box-shadow:none}
+  .plate{background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);padding:13px 16px}
+  .plate>label,.group>label{display:block;color:var(--muted);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.14em}
+  details.plate{padding:0}
+  details.plate>summary{cursor:pointer;list-style:none;padding:14px 16px;font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#dbe3f6}
+  details.plate>summary::-webkit-details-marker{display:none}
+  details.plate>summary::before{content:"+ ";color:var(--cyan)}details.plate[open]>summary::before{content:"− ";color:var(--cyan)}
+  details.plate>*:not(summary){margin:0 16px 14px}
+  .controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-start}
+  .group{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+  .seg{display:inline-flex;background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;flex-wrap:wrap}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);padding:8px 10px;font:600 12px 'Chakra Petch',sans-serif;cursor:pointer}
+  .seg button+button{border-left:1px solid var(--line)}.seg button.active{background:linear-gradient(180deg,#24406a,#173052);color:#fff}
+  #mprow .group{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
+  #mprow .group>label{width:100%}
+  .help ul{margin:.2em 0 1em;padding-left:1.1em;color:#c4cee6;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif;font-size:14px}
+  .help li{margin:.5em 0}.help .k{color:var(--cyan);font-weight:600}
+  footer{color:var(--muted);font-size:11px;letter-spacing:.14em;text-transform:uppercase;text-align:center;margin-top:6px}
+
+  /* ================= BATTLE SCREEN ================= */
+  #game{position:absolute;inset:0;display:none;flex-direction:column;gap:7px;
+    padding:calc(var(--sat) + 6px) max(10px,var(--sar)) calc(var(--sab) + 6px) max(10px,var(--sal))}
+  body.in-game #game{display:flex}
+  .hud{display:flex;align-items:center;gap:9px}
+  .hud.top{justify-content:space-between}
+  .players{display:flex;gap:7px;flex-wrap:wrap;min-width:0}
+  .pchip{display:flex;align-items:center;gap:7px;padding:5px 11px;font-size:12.5px;box-shadow:inset 0 0 0 1px;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
+  .pchip .pdot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 8px currentColor}.pchip.cur{font-weight:700}.pchip.dead{opacity:.3;text-decoration:line-through}.pchip .you{font-size:9.5px;opacity:.7;letter-spacing:.1em}
+  #backBtn{flex:none;appearance:none;border:0;cursor:pointer;width:40px;height:36px;background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line);color:#cfe0ff;font:700 15px 'Chakra Petch',sans-serif;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
+  .status{color:#cfd8ef;font-size:12px;line-height:1.35;min-height:2.7em;max-height:2.7em;overflow:hidden}.status b{color:#fff}
+  .stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#0a1020;box-shadow:inset 0 0 0 1px var(--line)}
+  canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:1040/760;touch-action:none;cursor:crosshair}
+  .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,rgba(4,7,14,.3),rgba(4,7,14,.72));z-index:20}
+  .banner.show{display:flex}.banner h2{margin:0;font-size:44px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 2px 14px #000,0 0 30px rgba(0,0,0,.85)}.banner p{margin:0;color:#dbe6ff;text-shadow:0 1px 8px #000}
+  .barrow{display:flex;align-items:center;gap:9px;flex-wrap:nowrap}
+  .apwrap{display:flex;align-items:center;gap:7px;margin-right:auto}.apwrap .aplab{color:var(--muted);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.14em}
+  .ap{display:inline-flex;gap:4px}.ap i{width:12px;height:12px;background:#222c46;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+  .ap i.on{background:radial-gradient(circle at 35% 30%,#bff0ff,var(--cyan));box-shadow:0 0 8px -1px var(--cyan)}
+  @media (max-width:430px){.pchip span:nth-child(2){display:none}.barrow .btn{padding:11px 10px;font-size:11.5px}}
+  @media (prefers-reduced-motion:no-preference){
+    .lockup .bar{animation:barsheen 5s ease-in-out infinite}
+    @keyframes barsheen{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5)}}
+  }
 </style>
 <script src="peerjs.min.js"></script>
 </head>
 <body>
-<div class="wrap">
-  <header class="top"><h1>CASCADE · SQUAD</h1><span class="tag">pick your squad · pull back &amp; fire · detonate the enemy</span></header>
+<div id="deploy"><div class="dwrap">
+  <header class="lockup"><span class="eyebrow">CASCADE</span><h1>SQUAD</h1><div class="bar"></div><span class="tag">pull back · fire · detonate</span></header>
+  <button class="btn big" id="newGame">Start battle</button>
+  <button class="btn ghost big" id="resumeBtn" style="display:none">Resume battle</button>
+  <div class="plate" id="mprow">
+    <div class="group"><label>Online — play by room code</label>
+      <button class="btn" id="mpHost">Host game</button>
+      <input id="mpCode" placeholder="CODE" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:84px;text-transform:uppercase;font:inherit;font-weight:700;letter-spacing:.12em;text-align:center;border:1px solid var(--line);background:var(--panel2);color:#e7eefc;padding:9px 8px">
+      <button class="btn ghost" id="mpJoinBtn">Join</button>
+      <button class="btn ghost" id="mpLeave" style="display:none">Leave</button>
+      <span id="mpStatus" style="color:var(--muted);font-size:12px"></span>
+    </div>
+  </div>
+  <details class="plate cfg"><summary>Rules &amp; loadout</summary>
   <div class="controls">
     <div class="group"><label>Format</label><div class="seg" data-group="format"><button data-v="1v1">1v1</button><button data-v="3-ffa">3 FFA</button><button data-v="4-ffa">4 FFA</button><button data-v="6-ffa">6 FFA</button><button data-v="3v3">3v3</button><button data-v="2v2v2">2v2v2</button></div></div>
     <div class="group"><label>Board</label><div class="seg" data-group="board"><button data-v="7">M</button><button data-v="9">L</button><button data-v="11">XL</button></div></div>
@@ -66,29 +119,10 @@
     <div class="group"><label>Bags</label><div class="seg" data-group="bags"><button data-v="inert">Inert</button><button data-v="damp">Capture</button></div></div>
     <div class="group"><label>Kills</label><div class="seg" data-group="kills"><button data-v="surround">Surround</button><button data-v="burst">Burst</button><button data-v="both">Both</button></div></div>
     <div class="group"><label>Aim clock</label><div class="seg" data-group="clock"><button data-v="off">Off</button><button data-v="chill">Chill</button><button data-v="normal">Normal</button><button data-v="snappy">Snappy</button></div></div>
-    <div class="group"><label>Seats</label><div id="seats"></div></div>
-    <button class="btn" id="newGame">New game</button>
+    <div class="group"><label>Seats</label><div id="seats" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
   </div>
-  <div class="controls" id="mprow">
-    <div class="group"><label>Multiplayer (online, by room code)</label>
-      <button class="btn" id="mpHost">Host game</button>
-      <input id="mpCode" placeholder="CODE" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:78px;text-transform:uppercase;font:inherit;font-weight:700;letter-spacing:.12em;text-align:center;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:#e7eefc;padding:7px 8px">
-      <button class="btn ghost" id="mpJoinBtn">Join</button>
-      <button class="btn ghost" id="mpLeave" style="display:none">Leave</button>
-      <span id="mpStatus" style="color:var(--muted);font-size:12px"></span>
-    </div>
-  </div>
-  <div class="players" id="scoreboard"></div>
-  <div class="stage"><canvas id="cv" width="1040" height="760"></canvas>
-    <div class="banner" id="banner"><h2 id="bannerTitle">—</h2><p id="bannerSub"></p><button class="btn" id="bannerBtn">Play again</button></div>
-  </div>
-  <div class="barrow">
-    <div class="apwrap"><span class="aplab">Actions</span><span class="ap" id="apdots"></span></div>
-    <button class="btn ghost" id="carpool">🚗 Carpool: Off</button>
-    <button class="btn ghost" id="pass">End turn</button>
-  </div>
-  <div class="status" id="status"></div>
-  <details class="help">
+  </details>
+  <details class="plate help">
     <summary>How to play</summary>
     <ul>
       <li><b>You command a 3-unit squad:</b> a <b>Sniper</b>, a <b>Shotgun</b>, and a <b>Tommy-gun Burst trooper</b> (bigger loadouts — extra Tommies, twin snipers, Shield walls — live in the <b>Squad</b> selector). Each turn = <b>3 actions</b> (bump it up in the controls). <b>Every action is a shot OR a move — your choice; nothing is forced.</b> Spend the whole turn firing without moving a muscle if you like, mix shots and moves in any order. Each unit fires <b>once per turn</b>. (Old-schoolers can flip <b>Shoot→Move: On</b> to bring back the shoot-first-then-move restriction.) The <b>Burst</b> is a <b>Tommy gun</b>: one pull <b>sprays seven pucks</b> in rapid succession (one action) — a long moving trail of your color.</li>
@@ -104,7 +138,22 @@
     </ul>
     <p style="color:#8e9ab8;font-size:12px">v2.5 — movement is optional (spend every action firing if you want; shoot-then-move still applies). Two Burst troopers now. Burst is a Tommy-gun / flamethrower spray: one pull rips five small pucks that decay fast and slide little — a short reaching cone (one action), each a touch harder than the last. No 2-shot cap — your action budget is the cap. Faster AI turns. · v2.4 — surround-only kills: a direct hit now <b>bumps</b> a unit aside, you fall only when ringed in (walls count as sealed sides). Shield costs <b>1 action</b>, starts in midfield, and <b>pivots when you pull one end</b> (or tap to step). Monochrome immovables. A hit <b>knocks you ~2 hexes the way you were struck</b> (no kill). Faceted rim bounces off angled edges and no longer swallows pucks in the gutter. <b>Carpool:</b> a connected clump slides as one for 1 action (gold hexes).</p>
   </details>
-  <footer>Pick a unit, pull back, bank it — and blow them off the board.</footer>
+  <footer>Pick a unit · pull back · blow them off the board</footer>
+</div></div>
+<div id="game">
+  <div class="hud top">
+    <div class="players" id="scoreboard"></div>
+    <button id="backBtn" aria-label="Menu">☰</button>
+  </div>
+  <div class="status" id="status"></div>
+  <div class="stage"><canvas id="cv" width="1040" height="760"></canvas>
+    <div class="banner" id="banner"><h2 id="bannerTitle">—</h2><p id="bannerSub"></p><button class="btn" id="bannerBtn">Play again</button></div>
+  </div>
+  <div class="barrow">
+    <div class="apwrap"><span class="aplab">Actions</span><span class="ap" id="apdots"></span></div>
+    <button class="btn ghost" id="carpool">🚗 Carpool: Off</button>
+    <button class="btn ghost" id="pass">End turn</button>
+  </div>
 </div>
 <script>
 const COLORS=[{n:'Cyan',c:'#22d3ee'},{n:'Rose',c:'#fb7185'},{n:'Amber',c:'#f5b53d'},{n:'Violet',c:'#a78bfa'},{n:'Emerald',c:'#34d399'},{n:'Coral',c:'#fb923c'}];
@@ -833,6 +882,16 @@ document.getElementById('mpHost').addEventListener('click',mpHost);
 document.getElementById('mpJoinBtn').addEventListener('click',mpJoin);
 document.getElementById('mpLeave').addEventListener('click',()=>mpLeave());
 /* =================== end multiplayer =================== */
+
+/* =================== app shell: deploy <-> battle screens =================== */
+const resumeBtn=document.getElementById('resumeBtn');
+let everEntered=false;
+function setMode(inGame){document.body.classList.toggle('in-game',inGame);if(inGame)everEntered=true;
+  resumeBtn.style.display=(!inGame&&everEntered&&S&&!S.over)?'':'none';}
+document.getElementById('newGame').addEventListener('click',()=>setMode(true));
+resumeBtn.addEventListener('click',()=>setMode(true));
+document.getElementById('backBtn').addEventListener('click',()=>setMode(false));   // battle keeps simmering behind the menu; Resume returns to it
+const _mpApply=mpApply;mpApply=function(snap){_mpApply(snap);setMode(true);};   // a joiner drops straight into the battle when host state arrives
 
 renderSeats();newGame();requestAnimationFrame(loop);
 </script>
