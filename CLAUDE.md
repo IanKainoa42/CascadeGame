@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A collection of self-contained browser games plus a Capacitor wrapper that ships one of them (Cascade) as a universal iOS app. There is **no build step, framework, bundler, package manager, or test suite for the games themselves** — every game is a single `.html` file with inline `<style>` and `<script>` and zero dependencies (the one exception: `cascade-squad.html` loads `peerjs` from a CDN `<script>` tag for its online multiplayer). Edit the file, refresh the browser.
+A collection of self-contained browser games plus a Capacitor wrapper that ships **Cascade Squad** (`com.ianrichardson.cascadesquad`) as a universal iOS app. There is **no build step, framework, bundler, package manager, or test suite for the games themselves** — every game is a single `.html` file with inline `<style>` and `<script>` and zero dependencies (the one exception: `cascade-squad.html` loads `peerjs` from a CDN `<script>` tag for its online multiplayer; the app bundles it locally as `app/www/peerjs.min.js`). Edit the file, refresh the browser.
 
 `index.html` at the repo root is a static landing page linking out to the playable prototypes — update it when adding or renaming a game that should be publicly reachable.
 
@@ -24,13 +24,13 @@ There are **two distinct game families** here that happen to share a hex-grid su
 
 ### 1. The Cascade chain-reaction engine
 
-`prototypes/cascade.html` (square grid, original), `prototypes/cascade-hex.html` (hex + "clash" capture), `app/www/index.html` (the shipped app, derived from cascade-hex), and `prototypes/cascade-squad.html` all share the same core pure-function engine, copy-pasted into each file:
+`prototypes/cascade.html` (square grid, original), `prototypes/cascade-hex.html` (hex + "clash" capture), `prototypes/cascade-squad.html`, and `app/www/index.html` (the iOS app = cascade-squad + iOS meta/safe-area/touch tuning + local PeerJS) all share the same core pure-function engine, copy-pasted into each file:
 
 - `genCoords(N)` → axial hex coords within radius N; `buildAdj(coords)` → adjacency by the 6 `DIRS`
 - `critMass(cells,adj,i)` → a cell's burst threshold = its count of non-void neighbors
 - `findExploding` / `applyWave` / `resolvePure` → the cascade fixed-point: repeatedly find over-threshold cells, send one orb to each neighbor (capturing it), loop until no cell is over threshold or one owner remains. Bursts crack cells; enough cracks collapse a cell to a void that reshapes the board.
 
-This engine is **duplicated, not imported** — there is no shared module. A fix to the cascade resolution logic must be applied to each file that contains it. `app/www/index.html` is effectively `cascade-hex.html` minus the dev/tuning controls; keep them in sync when changing shared mechanics.
+This engine is **duplicated, not imported** — there is no shared module. A fix to the cascade resolution logic must be applied to each file that contains it. `app/www/index.html` is `prototypes/cascade-squad.html` plus the iOS head/CSS deltas (meta tags, `env(safe-area-inset-*)` body padding, touch tuning, `<script src="peerjs.min.js">` instead of the CDN) — after any Squad change, re-copy the prototype into `app/www/index.html`, re-apply those deltas, and `npm run ios:sync`. The retired cascade-hex tap-puzzle (`cascade-hex.html`) is browser-only prior art now, not a product.
 
 `cascade-squad.html` builds a full squad-tactics game on top of the shared engine and is by far the largest/most active file (~100KB). Beyond the cascade board, it layers on: unit combat (weapon table `WEAP` — sniper/shotgun/burst pucks fired by pull-back aiming, physics-simulated like `cascade-artillery.html`; `shield` units can't fire but block shots and can pivot/push), a per-turn action-point economy with optional drag-a-path movement (`MOVERANGE`), CTF win condition (grab the center `flag`, carry it to your team's `homes` hex), configurable kill rules (`surround` vs `burst` vs `both`), two turn-resolution modes (`Sequential` — one player acts at a time; `Simultaneous`/"WeGo" — every seat plans in secret, then all moves+shots resolve together, see the `sim*` functions), and online multiplayer (PeerJS, host/join by room code, turn-authoritative full-state sync — see the `mp` object and `mpSync()`). Read the in-file "How to play" `<details>` block for current rules text before changing mechanics; it's kept in sync with behavior.
 
@@ -46,8 +46,8 @@ These do **not** use the cascade engine and share nothing but the hex/DIRS helpe
 
 Two rendering styles, chosen per game:
 
-- **DOM-cell** (`cascade-hex.html`, `app/www/index.html`): `buildBoard()` creates one element per cell and binds `onClick`; `renderAll()` updates them. Turn-based, no animation loop.
-- **Canvas + game loop** (`cascade-squad.html`, `splat-commander.html`, `warlord.html`, `cascade-artillery.html`): fixed-size `<canvas>` scaled by CSS, a `requestAnimationFrame` loop, `nearestHex(x,y)` for pointer→cell hit-testing, `touch-action:none` for touch dragging.
+- **DOM-cell** (`cascade-hex.html`): `buildBoard()` creates one element per cell and binds `onClick`; `renderAll()` updates them. Turn-based, no animation loop.
+- **Canvas + game loop** (`cascade-squad.html`, `app/www/index.html`, `splat-commander.html`, `warlord.html`, `cascade-artillery.html`): fixed-size `<canvas>` scaled by CSS, a `requestAnimationFrame` loop, `nearestHex(x,y)` for pointer→cell hit-testing, `touch-action:none` for touch dragging.
 
 When editing the iOS app specifically, preserve the touch / safe-area tuning in `app/www/index.html` (notch / home-indicator insets) — that is the main thing distinguishing it from the bare prototype.
 
