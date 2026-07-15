@@ -89,7 +89,7 @@
     <div class="group"><label>Players</label><div class="seg" data-group="players">
       <button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
     <div class="group"><label>Board</label><div class="seg" data-group="size">
-      <button data-v="S">Small</button><button data-v="M">Med</button><button data-v="L">Large</button></div></div>
+      <button data-v="S">Small · 19</button><button data-v="M">Med · 37</button><button data-v="L">Large · 61</button></div></div>
     <div class="group"><label>Capture</label><div class="seg" data-group="capture">
       <button data-v="clash">Clash</button><button data-v="instant">Instant</button></div></div>
     <div class="group"><label>Terrain</label><div class="seg" data-group="decay">
@@ -209,7 +209,7 @@ function resolvePure(cells,adj,crackLimit,mode){
 }
 /* ---------- END ENGINE ---------- */
 
-let settings={players:2,size:'S',capture:'clash',decay:'normal',speed:'normal',hint:'off',memory:'off',seats:[false,true,false,false]};
+let settings={players:2,size:'L',capture:'clash',decay:'normal',speed:'normal',hint:'off',memory:'off',seats:[false,true,false,false]};
 let state=null,hexEls=[],hintRing=null,timerSeq=0;
 
 function newGame(){
