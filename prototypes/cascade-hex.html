@@ -295,7 +295,7 @@ function newGame(){
     ai:settings.seats.slice(0,n),
     cells:coords.map(()=>({owner:null,count:0,cracks:0,isVoid:false,frozen:0,wall:0})),
     moveMode:'seed',moveCharges:Array.from({length:n},freshCharges),
-    current:0,hasMoved:Array(n).fill(false),alive:Array(n).fill(true),
+    current:0,hasMoved:Array(n).fill(false),alive:Array(n).fill(true),everOwned:Array(n).fill(false),
     busy:false,gameOver:false,winner:null,status:'',gen:(state?state.gen+1:1),
     W:(maxX-minX)+pad*2,H:(maxY-minY)+pad*2
   };
@@ -496,11 +496,17 @@ function finishMove(mover,res){
     if(res.collapses>0)s+=` · <b>${res.collapses}</b> hex${res.collapses>1?'es':''} collapsed`;
     state.status=s+'.';
   }else state.status=`<b>${nm}</b> ${state.lastAction||'placed an orb'}.`;
-  for(let p=0;p<state.players;p++)if(state.hasMoved[p]&&ownsCount(p)===0)state.alive[p]=false;
-  const everyone=state.hasMoved.every(Boolean),aliveMoved=[];
-  for(let p=0;p<state.players;p++)if(state.hasMoved[p]&&ownsCount(p)>0)aliveMoved.push(p);
-  if(everyone&&aliveMoved.length<=1){
-    state.gameOver=true;state.winner=aliveMoved.length===1?aliveMoved[0]:mover;
+  // A player counts as "established" once they have orbs on the board. You are only
+  // eliminated if you were established and then wiped out — NOT for playing a wall/
+  // dampen move that happens to own nothing (e.g. Bulwark on move 1).
+  for(let p=0;p<state.players;p++)if(ownsCount(p)>0)state.everOwned[p]=true;
+  for(let p=0;p<state.players;p++)if(state.everOwned[p]&&ownsCount(p)===0)state.alive[p]=false;
+  const established=[],withOrbs=[];
+  for(let p=0;p<state.players;p++){ if(state.everOwned[p])established.push(p); if(ownsCount(p)>0)withOrbs.push(p); }
+  // The game ends only once the contest has really begun (≥2 players placed orbs) and
+  // at most one still has any — that survivor wins.
+  if(established.length>=2 && withOrbs.length<=1){
+    state.gameOver=true;state.winner=withOrbs.length===1?withOrbs[0]:mover;
     renderAll();renderStatus();showBanner();return;
   }
   advanceTurn();renderAll();renderStatus();
