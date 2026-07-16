@@ -71,13 +71,27 @@
   #timerWrap{display:none;height:8px;border-radius:6px;background:#1a2440;overflow:hidden;margin:8px 0 2px;border:1px solid var(--line)}
   #timerBar{height:100%;width:100%;background:#22d3ee;transition:width .08s linear}
 
-  .hex.frozen{box-shadow:inset 0 0 0 3px rgba(140,215,255,.9)}
-  .hex.frost{animation:frostFlash .5s ease}
-  @keyframes frostFlash{0%{box-shadow:inset 0 0 0 8px rgba(180,235,255,.95)}100%{box-shadow:inset 0 0 0 3px rgba(140,215,255,.9)}}
-  .hex.wall{cursor:default;background:#2b3455 !important;color:#c9b6ff !important;
-    box-shadow:inset 0 0 0 2px rgba(201,182,255,.55);font-size:.8em}
-  .hex.siphoned{animation:siphonFlash .5s ease}
-  @keyframes siphonFlash{0%{background:#8affc1}60%{background:#3aa06f}100%{}}
+  /* FROZEN (Dampen): thick ice ring + icy fill + a ❄ turn badge; can't burst */
+  .hex.frozen{background:rgba(150,220,255,.18)!important;
+    box-shadow:inset 0 0 0 4px rgba(160,230,255,.95),inset 0 0 16px rgba(120,200,255,.6),0 0 3px rgba(150,220,255,.5)}
+  .hex.absorb{animation:absorbFlash .7s ease}       /* a burst just slammed into the ice and stopped */
+  @keyframes absorbFlash{0%{box-shadow:inset 0 0 0 12px rgba(220,245,255,1),0 0 24px rgba(180,235,255,.9)}
+    100%{box-shadow:inset 0 0 0 4px rgba(160,230,255,.95),inset 0 0 16px rgba(120,200,255,.6)}}
+  /* WALL (Bulwark): hazard-striped barrier + ▦ turn badge; bursts can't cross */
+  .hex.wall{cursor:default;color:#e6dcff!important;
+    background:repeating-linear-gradient(45deg,#3c4270,#3c4270 5px,#2a2f52 5px,#2a2f52 10px)!important;
+    box-shadow:inset 0 0 0 3px rgba(201,182,255,.6)}
+  .hex.deflect{animation:deflectFlash .5s ease}      /* orbs splatting off the wall face */
+  @keyframes deflectFlash{0%{box-shadow:inset 0 0 0 11px rgba(220,205,255,1),0 0 22px rgba(201,182,255,.9)}100%{box-shadow:inset 0 0 0 3px rgba(201,182,255,.6)}}
+  .movebadge{position:absolute;left:50%;top:12%;transform:translateX(-50%);font-size:.4em;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+  .frostbadge{color:#e8f7ff;text-shadow:0 0 4px #4bd,0 1px 2px #000}
+  .wallbadge{color:#efe7ff;text-shadow:0 0 4px #85f,0 1px 2px #000}
+  /* floating callout when a move is cast */
+  .flabel{position:absolute;transform:translate(-50%,-50%);font:800 15px/1 system-ui,sans-serif;pointer-events:none;z-index:9;
+    white-space:nowrap;text-shadow:0 1px 3px #000,0 0 9px currentColor;animation:floatUp 1.2s ease forwards}
+  @keyframes floatUp{0%{opacity:0;transform:translate(-50%,-20%) scale(.7)}
+    16%{opacity:1;transform:translate(-50%,-95%) scale(1.08)}100%{opacity:0;transform:translate(-50%,-280%) scale(1)}}
+  .splat-orb{position:absolute;border-radius:50%;pointer-events:none;z-index:6}
   .movebar{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:12px 0 0}
   .mvbtn{appearance:none;cursor:pointer;font:inherit;display:flex;align-items:center;gap:7px;
     background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:7px 11px;color:#cdd6ee;
@@ -231,6 +245,7 @@ function applyWave(cells,adj,crackLimit,mode,ex){
   for(const i of ex){const cell=cells[i];if(!cell.isVoid&&cell.cracks>=crackLimit){cell.isVoid=true;cell.owner=null;cell.count=0;cell.cracks=0;collapses++;}}
   for(const [k,m] of incoming){
     const cell=cells[k];if(cell.isVoid||cell.wall)continue;   // walls block the burst front
+    if(cell.frozen){let add=0;for(const c of m.values())add+=c;cell.count+=add;continue;} // frozen ice: soak orbs, keep owner, no capture
     if(mode==='instant'){
       let add=0,bestO=null,bestC=-1;
       for(const [o,c] of m){add+=c;if(c>bestC){bestC=c;bestO=o;}}
@@ -312,13 +327,20 @@ function pips(n){                                   // orb count shown as dots
   if(n>9)return `<span class="pipnum">${n}</span>`; // fall back to a numeral above 9
   let s=`<span class="pips n${n}">`;for(let i=0;i<n;i++)s+='<i class="pip"></i>';return s+'</span>';
 }
+function floatLabel(i,text,color){                  // brief callout rising off a hex
+  if(!state||!state.centers[i])return;
+  const c=state.centers[i],d=document.createElement('div');
+  d.className='flabel';d.textContent=text;d.style.color=color||'#fff';
+  d.style.left=c.x+'px';d.style.top=(c.y-state.boxH*0.18)+'px';
+  board.appendChild(d);setTimeout(()=>d.remove(),1250);
+}
 
 function renderAll(){
   for(let i=0;i<state.cells.length;i++){
     const cell=state.cells[i],el=hexEls[i];
     el.className='hex';
     if(cell.isVoid){el.classList.add('void');el.textContent='';el.style.background='#05080f';continue;}
-    if(cell.wall){el.classList.add('wall');el.textContent='▦';continue;}
+    if(cell.wall){el.classList.add('wall');el.innerHTML='▦<span class="movebadge wallbadge">'+cell.wall+'</span>';continue;}
     const masked = settings.memory!=='off' && cell.owner!=null && cell.owner!==state.current && !state.gameOver;
     const orb = cell.owner==null ? '#6b7aa0' : (masked ? '#94a0bb' : COLORS[cell.owner].orb);
     el.style.setProperty('--orb',orb);
@@ -330,6 +352,7 @@ function renderAll(){
     if(cell.count>0)el.classList.add('has');
     if(cell.frozen)el.classList.add('frozen');
     el.innerHTML=cell.count>0?pips(cell.count):'';
+    if(cell.frozen)el.innerHTML+='<span class="movebadge frostbadge">❄'+cell.frozen+'</span>';
   }
   const cur=state.gameOver?'#5b6890':COLORS[state.current].orb;
   board.style.boxShadow=`0 0 0 1px ${rgba(cur,.5)},0 0 46px -14px ${cur}`;
@@ -382,19 +405,19 @@ function onClick(i){
     case 'catalyst':                                          // BUILD: force to critical
       if(cell.owner!=null&&cell.owner!==me||charges(me,'catalyst')<=0)return flashInvalid(i);
       state.moveCharges[me].catalyst--;
-      return runAction('catalyst',()=>{const cm=critMass(state.cells,state.adj,i);cell.owner=me;cell.count=Math.max(cell.count+1,cm);cell.frozen=0;});
+      return runAction('catalyst',()=>{const cm=critMass(state.cells,state.adj,i);cell.owner=me;cell.count=Math.max(cell.count+1,cm);cell.frozen=0;floatLabel(i,'⚡ CATALYST','#ffce55');});
     case 'dampen':                                            // EBB: freeze a loaded hex
       if(cell.count<=0||charges(me,'dampen')<=0)return flashInvalid(i);
       state.moveCharges[me].dampen--;
-      return runAction('dampen',()=>{cell.frozen=state.players;});
+      return runAction('dampen',()=>{cell.frozen=state.players;floatLabel(i,'❄ FROZEN','#bfefff');});
     case 'siphon':                                            // EBB: pull one orb off
       if(cell.count<=0||charges(me,'siphon')<=0)return flashInvalid(i);
       state.moveCharges[me].siphon--;
-      return runAction('siphon',()=>{cell.count--;if(cell.count<=0){cell.count=0;cell.owner=null;}});
+      return runAction('siphon',()=>{cell.count--;if(cell.count<=0){cell.count=0;cell.owner=null;}floatLabel(i,'◇ −1 SIPHON','#8affc1');});
     case 'bulwark':                                           // REDIRECT: wall an empty hex
       if(cell.count>0||charges(me,'bulwark')<=0)return flashInvalid(i);
       state.moveCharges[me].bulwark--;
-      return runAction('bulwark',()=>{cell.wall=state.players;cell.owner=null;cell.count=0;});
+      return runAction('bulwark',()=>{cell.wall=state.players;cell.owner=null;cell.count=0;floatLabel(i,'▦ WALL UP','#c9b6ff');});
   }
 }
 function doMove(i){const me=state.current,cell=state.cells[i];runAction('seed',()=>{cell.count++;cell.owner=me;});} // AI seed path
@@ -416,14 +439,19 @@ function spawnProjectiles(ex,dur){
     const src=cellCenter(i),owner=state.cells[i].owner;if(owner==null)continue;
     const orb=COLORS[owner].orb;
     for(const k of state.adj[i]){
-      if(state.cells[k].isVoid||state.cells[k].wall)continue;const dst=cellCenter(k);
+      if(state.cells[k].isVoid)continue;
+      const isWall=state.cells[k].wall>0;
+      const dst=cellCenter(k);
+      // an orb into a wall only travels to the wall face, then splats back (it can't pass)
+      const tx=isWall?src.x+(dst.x-src.x)*0.6:dst.x, ty=isWall?src.y+(dst.y-src.y)*0.6:dst.y;
       const d=document.createElement('div');d.className='fly-orb';
       d.style.background=orb;d.style.boxShadow='0 0 9px '+orb;
       d.style.left=src.x+'px';d.style.top=src.y+'px';
       d.style.transition='transform '+dur+'ms cubic-bezier(.4,.7,.4,1)';
       board.appendChild(d);
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{d.style.transform='translate('+(dst.x-src.x)+'px,'+(dst.y-src.y)+'px)';}));
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{d.style.transform='translate('+(tx-src.x)+'px,'+(ty-src.y)+'px)';}));
       setTimeout(()=>d.remove(),dur+220);
+      if(isWall){setTimeout(()=>{hexEls[k].classList.add('deflect');setTimeout(()=>hexEls[k].classList.remove('deflect'),480);},dur*0.6);}
     }
   }
 }
@@ -446,11 +474,12 @@ async function animateResolve(myGen){
     // clash legibility: flag captures vs repelled hits
     for(let i=0;i<state.cells.length;i++){
       const b=before[i],a=state.cells[i];if(a.isVoid)continue;
-      if(b.o!=null&&a.o!=null&&b.o!==a.o)hexEls[i].classList.add('cap');
+      if(a.frozen&&a.count>b.n){hexEls[i].classList.add('absorb');floatLabel(i,'❄ BLOCKED','#cdeeff');} // ice soaked the hit
+      else if(b.o!=null&&a.o!=null&&b.o!==a.o)hexEls[i].classList.add('cap');
       else if(b.o!=null&&a.o===b.o&&a.n<b.n)hexEls[i].classList.add('block');
     }
     await delay(Math.round(state.delay*0.34));
-    hexEls.forEach(e=>e.classList.remove('cap','block'));
+    hexEls.forEach(e=>e.classList.remove('cap','block','absorb'));
   }
   return{chain,collapses};
 }
