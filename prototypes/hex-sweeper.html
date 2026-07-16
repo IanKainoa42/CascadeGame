@@ -43,6 +43,10 @@
   .hex.revealed{background:#0f1730;color:#46527a}
   .hex.n1{color:var(--n1)}.hex.n2{color:var(--n2)}.hex.n3{color:var(--n3)}
   .hex.n4{color:var(--n4)}.hex.n5{color:var(--n5)}.hex.n6{color:var(--n6)}
+  /* adjacency count shown as colour-coded dots, not a numeral */
+  .hex .pips{display:flex;flex-wrap:wrap;gap:.15em;align-items:center;justify-content:center;width:76%;max-height:80%}
+  .hex .pip{width:.32em;height:.32em;border-radius:50%;background:currentColor;box-shadow:0 0 .13em currentColor}
+  .hex .pips.p1 .pip,.hex .pips.p2 .pip,.hex .pips.p3 .pip{width:.42em;height:.42em}
   .hex.flag{background:linear-gradient(160deg,#2a2036,#1c1526)}
   .hex.mine{background:radial-gradient(circle at 50% 45%,#3a1420,#160a12)}
   .hex.hit{background:radial-gradient(circle at 50% 45%,#ff5470,#7a1226)!important}
@@ -97,7 +101,7 @@
     <summary>How to play</summary>
     <ul>
       <li><b>Goal:</b> reveal every hex that is <b>not</b> a mine. Clear the field without detonating one.</li>
-      <li><b>Reveal:</b> tap/click a covered hex. The number on it = how many of its <b>6 touching hexes</b> are mines (edge hexes touch fewer). A blank (0) auto-opens its neighbours in a flood.</li>
+      <li><b>Reveal:</b> tap/click a covered hex. The <b>dots</b> on it = how many of its <b>6 touching hexes</b> are mines (edge hexes touch fewer), each count in its own colour. A blank (no dots) auto-opens its neighbours in a flood.</li>
       <li><b>Flag a mine:</b> right-click (desktop) or long-press (touch) a covered hex — or turn on the <b>🚩 flag toggle</b> and tap. Flags don't have to be right; they just stop an accidental reveal.</li>
       <li><b>Chord:</b> tap a revealed number that already has that many flags around it to open all its other neighbours at once — fast but it trusts your flags.</li>
       <li><b>First tap is always safe</b> — mines are placed after it, never on the opening or its neighbours, so you never lose on move one.</li>
@@ -120,6 +124,8 @@ function buildAdj(coords){
   coords.forEach((c,i)=>idx.set(key(c[0],c[1]),i));
   return coords.map(([q,r])=>{const o=[];for(const[dq,dr]of DIRS){const j=idx.get(key(q+dq,r+dr));if(j!==undefined)o.push(j);}return o;});
 }
+
+function pips(n){ let s='<span class="pips p'+n+'">'; for(let i=0;i<n;i++) s+='<i class="pip"></i>'; return s+'</span>'; }
 
 let settings={size:'I', dens:'classic'};
 let state=null, hexEls=[], flagMode=false, timer=null;
@@ -248,7 +254,7 @@ function renderAll(){
     el.className='hex';
     if(c.revealed){
       if(c.mine){ el.classList.add('revealed','mine'); if(c.hit)el.classList.add('hit'); el.innerHTML='<span class="glyph">💣</span>'; }
-      else{ el.classList.add('revealed'); if(c.adj>0){ el.classList.add('n'+c.adj); el.textContent=c.adj; } else el.textContent=''; }
+      else{ el.classList.add('revealed'); if(c.adj>0){ el.classList.add('n'+c.adj); el.innerHTML=pips(c.adj); } else el.textContent=''; }
     }else if(c.wrong){ el.classList.add('revealed','wrong'); el.innerHTML='<span class="glyph">✖</span>'; }
     else{ el.classList.add('covered'); el.innerHTML = c.flagged ? '<span class="glyph">🚩</span>' : ''; if(c.flagged)el.classList.add('flag'); }
   }
