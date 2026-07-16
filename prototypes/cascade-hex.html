@@ -104,7 +104,10 @@
   .mvbtn.empty{opacity:.4}
   .mvbtn:disabled{cursor:default;opacity:.4}
   .movehint{min-height:1.15em;text-align:center;color:#aeb9d8;font-size:12.5px;margin:6px 2px 0}
-  .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:13px;align-items:center;justify-content:center;border-radius:18px;text-align:center;background:rgba(6,10,20,.76);backdrop-filter:blur(3px);z-index:20}
+  .banner{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:7%;border-radius:18px;text-align:center;background:transparent;z-index:20;pointer-events:none}
+  .bannercard{display:flex;flex-direction:column;gap:11px;align-items:center;pointer-events:auto;
+    background:rgba(8,12,24,.86);border:1px solid var(--line);border-radius:16px;padding:18px 26px;box-shadow:0 14px 46px -12px #000}
+  .replaynote{color:#ffd56a;font-size:12px;opacity:.92;letter-spacing:.02em}
   .banner.show{display:flex;animation:fade .3s}@keyframes fade{from{opacity:0}to{opacity:1}}
   .banner h2{margin:0;font-size:28px}.banner p{margin:0;color:var(--muted)}
 
@@ -147,7 +150,7 @@
 
   <div class="board-wrap">
     <div id="board"></div>
-    <div class="banner" id="banner"><h2 id="bannerTitle">—</h2><p id="bannerSub"></p><button class="btn" id="bannerBtn">Play again</button></div>
+    <div class="banner" id="banner"><div class="bannercard"><h2 id="bannerTitle">—</h2><p id="bannerSub"></p><button class="btn" id="bannerBtn">Play again</button><div class="replaynote">↻ replaying the winning cascade — slow motion</div></div></div>
   </div>
 
   <div id="timerWrap"><div id="timerBar"></div></div>
@@ -295,7 +298,7 @@ function newGame(){
     ai:settings.seats.slice(0,n),
     cells:coords.map(()=>({owner:null,count:0,cracks:0,isVoid:false,frozen:0,wall:0})),
     moveMode:'seed',moveCharges:Array.from({length:n},freshCharges),
-    current:0,hasMoved:Array(n).fill(false),alive:Array(n).fill(true),
+    current:0,hasMoved:Array(n).fill(false),alive:Array(n).fill(true),everOwned:Array(n).fill(false),
     busy:false,gameOver:false,winner:null,status:'',gen:(state?state.gen+1:1),
     W:(maxX-minX)+pad*2,H:(maxY-minY)+pad*2
   };
@@ -374,7 +377,8 @@ function renderMoveBar(){
     bar.appendChild(btn);
   }
   if(mh){const cur=MOVE[state.moveMode]||MOVES[0];
-    mh.innerHTML=human?`<b style="color:${cur.col}">${cur.name}</b> — ${cur.desc}`
+    mh.innerHTML=state.gameOver?`<span style="opacity:.7">↻ replaying the winning cascade…</span>`
+      :human?`<b style="color:${cur.col}">${cur.name}</b> — ${cur.desc}`
       :`<span style="opacity:.7">${COLORS[me].name} (AI) is playing…</span>`;}
 }
 function renderScore(){
@@ -393,6 +397,7 @@ function renderStatus(){status.innerHTML=state.status;}
 
 function flashInvalid(i){hexEls[i].classList.add('invalid');setTimeout(()=>hexEls[i].classList.remove('invalid'),320);}
 function charges(p,id){return (state.moveCharges[p]&&state.moveCharges[p][id])||0;}
+function enemyPresent(me){for(const c of state.cells)if(c.count>0&&c.owner!=null&&c.owner!==me)return true;return false;}
 function onClick(i){
   if(!state||state.busy||state.gameOver)return;
   if(state.ai[state.current])return;
@@ -401,31 +406,38 @@ function onClick(i){
   switch(mode){
     case 'seed':
       if(cell.owner!=null&&cell.owner!==me)return flashInvalid(i);
-      return runAction('seed',()=>{cell.count++;cell.owner=me;});
+      return runAction('seed',()=>{cell.count++;cell.owner=me;},i);
     case 'catalyst':                                          // BUILD: force to critical
       if(cell.owner!=null&&cell.owner!==me||charges(me,'catalyst')<=0)return flashInvalid(i);
+      // Catalyst forces a cascade — it needs an enemy on the board to burst into. With no
+      // opponent, a single-owner board can't cascade, so the over-critical cell would just
+      // sit as a landmine that detonates on the enemy's first move (turn-1 auto-win bug).
+      if(!enemyPresent(me)){flashInvalid(i);state.status='<b>⚡ Catalyst</b> needs an enemy on the board to burst into — seed a hex first.';renderStatus();return;}
       state.moveCharges[me].catalyst--;
-      return runAction('catalyst',()=>{const cm=critMass(state.cells,state.adj,i);cell.owner=me;cell.count=Math.max(cell.count+1,cm);cell.frozen=0;floatLabel(i,'⚡ CATALYST','#ffce55');});
+      return runAction('catalyst',()=>{const cm=critMass(state.cells,state.adj,i);cell.owner=me;cell.count=Math.max(cell.count+1,cm);cell.frozen=0;floatLabel(i,'⚡ CATALYST','#ffce55');},i);
     case 'dampen':                                            // EBB: freeze a loaded hex
       if(cell.count<=0||charges(me,'dampen')<=0)return flashInvalid(i);
       state.moveCharges[me].dampen--;
-      return runAction('dampen',()=>{cell.frozen=state.players;floatLabel(i,'❄ FROZEN','#bfefff');});
+      return runAction('dampen',()=>{cell.frozen=state.players;floatLabel(i,'❄ FROZEN','#bfefff');},i);
     case 'siphon':                                            // EBB: pull one orb off
       if(cell.count<=0||charges(me,'siphon')<=0)return flashInvalid(i);
       state.moveCharges[me].siphon--;
-      return runAction('siphon',()=>{cell.count--;if(cell.count<=0){cell.count=0;cell.owner=null;}floatLabel(i,'◇ −1 SIPHON','#8affc1');});
+      return runAction('siphon',()=>{cell.count--;if(cell.count<=0){cell.count=0;cell.owner=null;}floatLabel(i,'◇ −1 SIPHON','#8affc1');},i);
     case 'bulwark':                                           // REDIRECT: wall an empty hex
       if(cell.count>0||charges(me,'bulwark')<=0)return flashInvalid(i);
       state.moveCharges[me].bulwark--;
-      return runAction('bulwark',()=>{cell.wall=state.players;cell.owner=null;cell.count=0;floatLabel(i,'▦ WALL UP','#c9b6ff');});
+      return runAction('bulwark',()=>{cell.wall=state.players;cell.owner=null;cell.count=0;floatLabel(i,'▦ WALL UP','#c9b6ff');},i);
   }
 }
-function doMove(i){const me=state.current,cell=state.cells[i];runAction('seed',()=>{cell.count++;cell.owner=me;});} // AI seed path
-async function runAction(label,applyFn){
+function doMove(i){const me=state.current,cell=state.cells[i];runAction('seed',()=>{cell.count++;cell.owner=me;},i);} // AI seed path
+async function runAction(label,applyFn,idx){
   if(state.busy||state.gameOver)return;
   state.busy=true;state.tkn=++timerSeq;if(timerWrap)timerWrap.style.display='none';
   const mover=state.current,myGen=state.gen;
   applyFn(mover);state.hasMoved[mover]=true;state.lastAction=(MOVE[label]||{}).label||'made a move';
+  // snapshot the board the instant this move lands (before its cascade) so the
+  // end-of-game replay can re-run the winning move in slow motion.
+  state.lastSeed=state.cells.map(c=>({...c}));state.lastMover=mover;state.lastMoveIdx=(idx==null?null:idx);state.lastLabel=state.lastAction;
   renderAll();
   const res=await animateResolve(myGen);
   if(myGen!==state.gen)return;
@@ -491,15 +503,57 @@ function finishMove(mover,res){
     if(res.collapses>0)s+=` · <b>${res.collapses}</b> hex${res.collapses>1?'es':''} collapsed`;
     state.status=s+'.';
   }else state.status=`<b>${nm}</b> ${state.lastAction||'placed an orb'}.`;
-  for(let p=0;p<state.players;p++)if(state.hasMoved[p]&&ownsCount(p)===0)state.alive[p]=false;
-  const everyone=state.hasMoved.every(Boolean),aliveMoved=[];
-  for(let p=0;p<state.players;p++)if(state.hasMoved[p]&&ownsCount(p)>0)aliveMoved.push(p);
-  if(everyone&&aliveMoved.length<=1){
-    state.gameOver=true;state.winner=aliveMoved.length===1?aliveMoved[0]:mover;
-    renderAll();renderStatus();showBanner();return;
+  // A player counts as "established" once they have orbs on the board. You are only
+  // eliminated if you were established and then wiped out — NOT for playing a wall/
+  // dampen move that happens to own nothing (e.g. Bulwark on move 1).
+  for(let p=0;p<state.players;p++)if(ownsCount(p)>0)state.everOwned[p]=true;
+  for(let p=0;p<state.players;p++)if(state.everOwned[p]&&ownsCount(p)===0)state.alive[p]=false;
+  const established=[],withOrbs=[];
+  for(let p=0;p<state.players;p++){ if(state.everOwned[p])established.push(p); if(ownsCount(p)>0)withOrbs.push(p); }
+  // The game ends only once the contest has really begun (≥2 players placed orbs) and
+  // at most one still has any — that survivor wins.
+  if(established.length>=2 && withOrbs.length<=1){
+    state.gameOver=true;state.winner=withOrbs.length===1?withOrbs[0]:mover;
+    renderAll();renderStatus();showBanner();replayLoop();return;   // slow-mo replay behind the banner
   }
   advanceTurn();renderAll();renderStatus();
   if(!state.gameOver){ if(state.ai[state.current])scheduleAI(); else startTurnTimer(); }
+}
+/* ---------- end-of-game slow-motion replay (loops behind the banner) ---------- */
+async function replayLoop(){
+  if(state.lastSeed==null)return;
+  const S=state, token=(S.replayToken=(S.replayToken||0)+1);
+  const slow=Math.max(300,Math.round(S.delay*2.6));           // ~2.6x slower than live
+  while(state===S && S.gameOver && S.replayToken===token){
+    state.cells=S.lastSeed.map(c=>({...c}));renderAll();       // rewind to the winning move
+    if(S.lastMoveIdx!=null){hexEls[S.lastMoveIdx].classList.add('boom');
+      floatLabel(S.lastMoveIdx,'↻ '+(COLORS[S.lastMover]?COLORS[S.lastMover].name:'')+"'s move",'#ffe9a8');}
+    await delay(680);if(state!==S||S.replayToken!==token)return;
+    if(S.lastMoveIdx!=null)hexEls[S.lastMoveIdx].classList.remove('boom');
+    await replayCascade(slow,S,token);if(state!==S||S.replayToken!==token)return;
+    await delay(1150);if(state!==S||S.replayToken!==token)return;   // hold on the final board, then loop
+  }
+}
+async function replayCascade(dl,S,token){
+  let guard=0;const dur=Math.max(150,Math.round(dl*0.6));
+  while(guard++<100000){
+    if(state!==S||S.replayToken!==token)return;
+    if(distinctOwners(state.cells).size<=1)break;
+    const ex=findExploding(state.cells,state.adj);if(!ex.length)break;
+    const before=state.cells.map(c=>({o:c.owner,n:c.count}));
+    ex.forEach(i=>hexEls[i].classList.add('boom'));
+    await delay(Math.round(dl*0.5));if(state!==S||S.replayToken!==token)return;
+    spawnProjectiles(ex,dur);
+    await delay(dur+40);if(state!==S||S.replayToken!==token)return;
+    ex.forEach(i=>hexEls[i].classList.remove('boom'));
+    applyWave(state.cells,state.adj,state.crackLimit,state.capture,ex);renderAll();
+    for(let i=0;i<state.cells.length;i++){const b=before[i],a=state.cells[i];if(a.isVoid)continue;
+      if(a.frozen&&a.count>b.n)hexEls[i].classList.add('absorb');
+      else if(b.o!=null&&a.o!=null&&b.o!==a.o)hexEls[i].classList.add('cap');
+      else if(b.o!=null&&a.o===b.o&&a.n<b.n)hexEls[i].classList.add('block');}
+    await delay(Math.round(dl*0.5));if(state!==S||S.replayToken!==token)return;
+    hexEls.forEach(e=>e.classList.remove('cap','block','absorb'));
+  }
 }
 function advanceTurn(){
   for(const c of state.cells){                          // tick down momentum-move timers
