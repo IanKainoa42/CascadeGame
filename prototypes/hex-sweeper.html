@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>HEX SWEEPER — minesweeper on a hexagon</title>
+<style>
+  :root{--bg:#080c18;--panel:#0e1426;--panel2:#131b30;--ink:#e8edf9;--muted:#8e9ab8;--line:rgba(255,255,255,.07);
+    --n1:#58c7ff;--n2:#4ade80;--n3:#fb7185;--n4:#c084fc;--n5:#f5b53d;--n6:#2dd4bf}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:radial-gradient(1200px 700px at 50% -10%,#101a34,var(--bg)) fixed;color:var(--ink);
+    font:15px/1.5 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+  header.top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+  h1{font-size:27px;letter-spacing:.24em;margin:0;font-weight:800;
+    background:linear-gradient(90deg,#5ee0f0,#a78bfa 55%,#fb7185);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--muted);font-size:12.5px}
+  .controls{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0 6px}
+  .row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  .group{display:flex;flex-direction:column;gap:6px}
+  .group>label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em}
+  .seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;transition:.15s}
+  .seg button.active{background:linear-gradient(180deg,#243152,#1a2440);color:#fff;font-weight:600}
+  .btn{appearance:none;border:0;border-radius:10px;cursor:pointer;color:#06121f;font:inherit;font-weight:700;font-size:13.5px;padding:8px 15px;background:linear-gradient(180deg,#5ee0f0,#22d3ee)}
+
+  .hud{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0 4px;flex-wrap:wrap}
+  .stat{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-variant-numeric:tabular-nums}
+  .stat b{font-size:17px;font-weight:800;letter-spacing:.03em}
+  .stat .lab{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .face{appearance:none;border:1px solid var(--line);background:var(--panel2);border-radius:14px;cursor:pointer;font-size:22px;line-height:1;padding:6px 12px;transition:.15s}
+  .face:hover{background:#1a2440}
+  #flagToggle.on{background:linear-gradient(180deg,#fb7185,#f43f5e);color:#fff;border-color:transparent}
+
+  .board-wrap{position:relative;display:flex;justify-content:center;margin-top:8px}
+  #board{position:relative;border-radius:18px;background:#0b1122;border:1px solid var(--line);touch-action:manipulation}
+  .hex{position:absolute;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;
+    clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+    font-weight:800;transition:filter .12s,background .12s}
+  .hex.covered{background:linear-gradient(160deg,#20304f,#16203a);color:transparent}
+  .hex.covered:hover{filter:brightness(1.18)}
+  .hex.revealed{background:#0f1730;color:#46527a}
+  .hex.n1{color:var(--n1)}.hex.n2{color:var(--n2)}.hex.n3{color:var(--n3)}
+  .hex.n4{color:var(--n4)}.hex.n5{color:var(--n5)}.hex.n6{color:var(--n6)}
+  /* adjacency count shown as colour-coded dots, not a numeral */
+  .hex .pips{display:flex;flex-wrap:wrap;gap:.15em;align-items:center;justify-content:center;width:76%;max-height:80%}
+  .hex .pip{width:.32em;height:.32em;border-radius:50%;background:currentColor;box-shadow:0 0 .13em currentColor}
+  .hex .pips.p1 .pip,.hex .pips.p2 .pip,.hex .pips.p3 .pip{width:.42em;height:.42em}
+  .hex.flag{background:linear-gradient(160deg,#2a2036,#1c1526)}
+  .hex.mine{background:radial-gradient(circle at 50% 45%,#3a1420,#160a12)}
+  .hex.hit{background:radial-gradient(circle at 50% 45%,#ff5470,#7a1226)!important}
+  .hex .glyph{filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+  .hex.pop{animation:pop .28s ease}
+  @keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+  .hex.wrong{background:radial-gradient(circle at 50% 45%,#3a2f10,#161206)}
+
+  .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:12px;align-items:center;justify-content:center;
+    border-radius:18px;text-align:center;background:rgba(6,10,20,.8);backdrop-filter:blur(3px);z-index:20}
+  .banner.show{display:flex;animation:fade .3s}@keyframes fade{from{opacity:0}to{opacity:1}}
+  .banner h2{margin:0;font-size:30px}.banner p{margin:0;color:var(--muted)}
+
+  .status{min-height:1.4em;margin:13px 2px 0;text-align:center;color:#cfd8ef;font-size:14px}.status b{color:#fff}
+  details.help{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 16px}
+  details.help summary{cursor:pointer;padding:11px 0;font-weight:600;color:#dbe3f6;list-style:none}
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::before{content:"▸ ";color:var(--muted)}details.help[open] summary::before{content:"▾ "}
+  .help ul{margin:.2em 0 1em;padding-left:1.1em;color:#c4cee6}.help li{margin:.45em 0}
+  footer{color:var(--muted);font-size:12px;margin-top:16px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1>HEX SWEEPER</h1><span class="tag">minesweeper on a hexagon · 6 neighbours per cell · first tap is always safe</span></header>
+
+  <div class="controls">
+    <div class="row">
+      <div class="group"><label>Board</label><div class="seg" data-group="size">
+        <button data-v="B">Beginner · 37</button><button data-v="I">Intermediate · 61</button><button data-v="E">Expert · 91</button></div></div>
+      <div class="group"><label>Mines</label><div class="seg" data-group="dens">
+        <button data-v="chill">Chill</button><button data-v="classic">Classic</button><button data-v="brutal">Brutal</button></div></div>
+      <div class="group"><label>&nbsp;</label><button class="btn" id="newGame">New game</button></div>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="stat"><span class="lab">Mines</span><b id="mineCount">0</b></div>
+    <button class="face" id="face" title="New game">🙂</button>
+    <div class="stat"><span class="lab">Time</span><b id="time">0</b></div>
+    <button class="face" id="flagToggle" title="Flag mode (or long-press / right-click a hex)">🚩</button>
+  </div>
+
+  <div class="board-wrap">
+    <div id="board"></div>
+    <div class="banner" id="banner"><h2 id="bannerTitle">—</h2><p id="bannerSub"></p><button class="btn" id="bannerBtn">Play again</button></div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <details class="help">
+    <summary>How to play</summary>
+    <ul>
+      <li><b>Goal:</b> reveal every hex that is <b>not</b> a mine. Clear the field without detonating one.</li>
+      <li><b>Reveal:</b> tap/click a covered hex. The <b>dots</b> on it = how many of its <b>6 touching hexes</b> are mines (edge hexes touch fewer), each count in its own colour. A blank (no dots) auto-opens its neighbours in a flood.</li>
+      <li><b>Flag a mine:</b> right-click (desktop) or long-press (touch) a covered hex — or turn on the <b>🚩 flag toggle</b> and tap. Flags don't have to be right; they just stop an accidental reveal.</li>
+      <li><b>Chord:</b> tap a revealed number that already has that many flags around it to open all its other neighbours at once — fast but it trusts your flags.</li>
+      <li><b>First tap is always safe</b> — mines are placed after it, never on the opening or its neighbours, so you never lose on move one.</li>
+    </ul>
+  </details>
+
+  <footer>Hex Sweeper — part of the CASCADE hex collection.</footer>
+</div>
+
+<script>
+/* ===================== HEX SWEEPER ===================== */
+const SIZE ={B:3, I:4, E:5};          // hexagon radius → 37 / 61 / 91 cells
+const DENS ={chill:0.12, classic:0.18, brutal:0.24};
+const HEXR ={B:30, I:26, E:22};
+const DIRS =[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+
+function genCoords(N){const a=[];for(let q=-N;q<=N;q++)for(let r=-N;r<=N;r++){if(Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=N)a.push([q,r]);}return a;}
+function buildAdj(coords){
+  const key=(q,r)=>q+','+r,idx=new Map();
+  coords.forEach((c,i)=>idx.set(key(c[0],c[1]),i));
+  return coords.map(([q,r])=>{const o=[];for(const[dq,dr]of DIRS){const j=idx.get(key(q+dq,r+dr));if(j!==undefined)o.push(j);}return o;});
+}
+
+function pips(n){ let s='<span class="pips p'+n+'">'; for(let i=0;i<n;i++) s+='<i class="pip"></i>'; return s+'</span>'; }
+
+let settings={size:'I', dens:'classic'};
+let state=null, hexEls=[], flagMode=false, timer=null;
+
+function newGame(){
+  const N=SIZE[settings.size], R=HEXR[settings.size];
+  const coords=genCoords(N), adj=buildAdj(coords);
+  // geometry (pointy-top hexes, same layout as the cascade board)
+  const gap=4, boxW=Math.sqrt(3)*R-gap, boxH=2*R-gap, pad=10;
+  const pts=coords.map(([q,r])=>({x:Math.sqrt(3)*R*(q+r/2), y:1.5*R*r}));
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  pts.forEach(p=>{minX=Math.min(minX,p.x-boxW/2);maxX=Math.max(maxX,p.x+boxW/2);minY=Math.min(minY,p.y-boxH/2);maxY=Math.max(maxY,p.y+boxH/2);});
+  const centers=pts.map(p=>({x:p.x-minX+pad, y:p.y-minY+pad}));
+  const mineTarget=Math.max(1, Math.round(coords.length*DENS[settings.dens]));
+  state={
+    coords, adj, centers, boxW, boxH, R,
+    cells:coords.map(()=>({mine:false, adj:0, revealed:false, flagged:false, hit:false, wrong:false})),
+    mineTarget, mines:mineTarget, placed:false, over:false, won:false,
+    flags:0, t0:0, elapsed:0,
+    W:(maxX-minX)+pad*2, H:(maxY-minY)+pad*2
+  };
+  stopTimer(); document.getElementById('time').textContent='0';
+  document.getElementById('face').textContent='🙂';
+  banner.classList.remove('show');
+  buildBoard(); renderAll(); fitBoard();
+  setStatus(`Tap any hex to start — <b>${mineTarget}</b> mines hidden.`);
+}
+
+function buildBoard(){
+  board.style.width=state.W+'px'; board.style.height=state.H+'px';
+  board.innerHTML=''; hexEls=[];
+  const fs=Math.round(state.R*0.9);
+  for(let i=0;i<state.cells.length;i++){
+    const el=document.createElement('div'); el.className='hex covered';
+    el.style.width=state.boxW+'px'; el.style.height=state.boxH+'px';
+    el.style.left=(state.centers[i].x-state.boxW/2)+'px';
+    el.style.top =(state.centers[i].y-state.boxH/2)+'px';
+    el.style.fontSize=fs+'px';
+    bindCell(el,i);
+    board.appendChild(el); hexEls.push(el);
+  }
+}
+
+function bindCell(el,i){
+  // left click / tap
+  el.addEventListener('click',e=>{ e.preventDefault(); if(flagMode) toggleFlag(i); else primary(i); });
+  // right click flags
+  el.addEventListener('contextmenu',e=>{ e.preventDefault(); toggleFlag(i); });
+  // long-press flags on touch
+  let lp=null, moved=false;
+  el.addEventListener('touchstart',()=>{ moved=false; lp=setTimeout(()=>{ lp=null; toggleFlag(i); if(navigator.vibrate)navigator.vibrate(15); },380); },{passive:true});
+  el.addEventListener('touchmove',()=>{ moved=true; if(lp){clearTimeout(lp);lp=null;} },{passive:true});
+  el.addEventListener('touchend',e=>{
+    if(lp){ clearTimeout(lp); lp=null; if(!moved){ e.preventDefault(); if(flagMode) toggleFlag(i); else primary(i);} }
+  });
+}
+
+function primary(i){                 // reveal, or chord on a revealed number
+  if(!state||state.over)return;
+  const c=state.cells[i];
+  if(c.revealed){ if(c.adj>0) chord(i); return; }
+  reveal(i);
+}
+
+function placeMines(safeIdx){
+  const safe=new Set([safeIdx, ...state.adj[safeIdx]]);
+  const pool=[]; for(let i=0;i<state.cells.length;i++) if(!safe.has(i)) pool.push(i);
+  const M=Math.min(state.mineTarget, pool.length);
+  for(let n=0;n<M;n++){ const j=n+Math.floor(Math.random()*(pool.length-n)); const t=pool[n];pool[n]=pool[j];pool[j]=t; state.cells[pool[n]].mine=true; }
+  state.mines=M;
+  for(let i=0;i<state.cells.length;i++){ let a=0; for(const k of state.adj[i]) if(state.cells[k].mine) a++; state.cells[i].adj=a; }
+  state.placed=true;
+  startTimer();
+}
+
+function reveal(i){
+  const c=state.cells[i];
+  if(c.revealed||c.flagged)return;
+  if(!state.placed) placeMines(i);
+  if(c.mine){ boom(i); return; }
+  const stack=[i];
+  while(stack.length){
+    const x=stack.pop(), cx=state.cells[x];
+    if(cx.revealed||cx.flagged||cx.mine)continue;
+    cx.revealed=true;
+    if(cx.adj===0){ for(const k of state.adj[x]) if(!state.cells[k].revealed) stack.push(k); }
+  }
+  renderAll(); checkWin();
+}
+
+function chord(i){
+  const c=state.cells[i]; if(!c.revealed||c.adj===0)return;
+  let f=0; for(const k of state.adj[i]) if(state.cells[k].flagged) f++;
+  if(f!==c.adj)return;
+  for(const k of state.adj[i]) if(!state.cells[k].flagged && !state.cells[k].revealed) reveal(k);
+}
+
+function toggleFlag(i){
+  if(!state||state.over)return;
+  const c=state.cells[i]; if(c.revealed)return;
+  c.flagged=!c.flagged; state.flags+=c.flagged?1:-1;
+  if(!state.placed && state.flags>0){} // flags allowed pre-start; mines place on first reveal
+  renderAll();
+}
+
+function boom(hitIdx){
+  state.over=true; state.won=false;
+  state.cells[hitIdx].hit=true;
+  for(const c of state.cells){ if(c.mine) c.revealed=true; if(c.flagged&&!c.mine) c.wrong=true; }
+  stopTimer(); document.getElementById('face').textContent='💥';
+  renderAll(); showBanner(false);
+}
+
+function checkWin(){
+  for(const c of state.cells) if(!c.mine && !c.revealed) return;
+  state.over=true; state.won=true;
+  for(const c of state.cells) if(c.mine){ c.flagged=true; }
+  state.flags=state.mines;
+  stopTimer(); document.getElementById('face').textContent='😎';
+  renderAll(); showBanner(true);
+}
+
+function renderAll(){
+  for(let i=0;i<state.cells.length;i++){
+    const c=state.cells[i], el=hexEls[i];
+    el.className='hex';
+    if(c.revealed){
+      if(c.mine){ el.classList.add('revealed','mine'); if(c.hit)el.classList.add('hit'); el.innerHTML='<span class="glyph">💣</span>'; }
+      else{ el.classList.add('revealed'); if(c.adj>0){ el.classList.add('n'+c.adj); el.innerHTML=pips(c.adj); } else el.textContent=''; }
+    }else if(c.wrong){ el.classList.add('revealed','wrong'); el.innerHTML='<span class="glyph">✖</span>'; }
+    else{ el.classList.add('covered'); el.innerHTML = c.flagged ? '<span class="glyph">🚩</span>' : ''; if(c.flagged)el.classList.add('flag'); }
+  }
+  document.getElementById('mineCount').textContent = state.mines - state.flags;
+  document.getElementById('flagToggle').classList.toggle('on', flagMode);
+}
+
+function showBanner(win){
+  bannerTitle.textContent = win ? 'Field cleared' : 'Boom.';
+  bannerTitle.style.color = win ? '#4ade80' : '#fb7185';
+  bannerTitle.style.textShadow = `0 0 26px ${win?'rgba(74,222,128,.6)':'rgba(251,113,133,.6)'}`;
+  bannerSub.textContent = win ? `All ${state.mines} mines avoided in ${state.elapsed}s.` : 'You tapped a mine. Read the numbers and try again.';
+  banner.classList.add('show');
+}
+
+function setStatus(html){ document.getElementById('status').innerHTML=html; }
+
+/* timer */
+function startTimer(){ state.t0=performance.now(); timer=setInterval(()=>{ state.elapsed=Math.floor((performance.now()-state.t0)/1000); document.getElementById('time').textContent=state.elapsed; },250); }
+function stopTimer(){ if(timer){ clearInterval(timer); timer=null; } }
+
+/* responsive fit */
+let fitT=null;
+function fitBoard(){
+  if(!state)return;
+  const wrap=document.querySelector('.board-wrap'); board.style.transform='none'; wrap.style.height='auto';
+  const top=board.getBoundingClientRect().top;
+  const availW=document.querySelector('.wrap').clientWidth-6;
+  const availH=window.innerHeight-top-70;
+  let s=Math.min(availW/state.W, availH/state.H); if(!isFinite(s)||s<=0)s=1; s=Math.max(0.5,Math.min(s,2.6));
+  board.style.transformOrigin='top center'; board.style.transform='scale('+s+')';
+  wrap.style.height=(state.H*s)+'px';
+}
+window.addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(fitBoard,80);});
+window.addEventListener('orientationchange',()=>setTimeout(fitBoard,220));
+
+/* controls */
+const board=document.getElementById('board'), banner=document.getElementById('banner');
+const bannerTitle=document.getElementById('bannerTitle'), bannerSub=document.getElementById('bannerSub');
+function markSeg(g){document.querySelectorAll(`.seg[data-group="${g}"] button`).forEach(b=>b.classList.toggle('active',b.dataset.v===String(settings[g])));}
+document.querySelectorAll('.seg').forEach(seg=>{
+  const g=seg.dataset.group;
+  seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ settings[g]=b.dataset.v; markSeg(g); newGame(); }));
+  markSeg(g);
+});
+document.getElementById('newGame').addEventListener('click',newGame);
+document.getElementById('face').addEventListener('click',newGame);
+document.getElementById('bannerBtn').addEventListener('click',newGame);
+document.getElementById('flagToggle').addEventListener('click',()=>{ flagMode=!flagMode; renderAll(); });
+// block the board's native context menu so right-click always flags
+board.addEventListener('contextmenu',e=>e.preventDefault());
+
+newGame();
+</script>
+</body>
+</html>
