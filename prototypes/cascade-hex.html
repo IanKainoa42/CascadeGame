@@ -67,6 +67,25 @@
   #timerWrap{display:none;height:8px;border-radius:6px;background:#1a2440;overflow:hidden;margin:8px 0 2px;border:1px solid var(--line)}
   #timerBar{height:100%;width:100%;background:#22d3ee;transition:width .08s linear}
 
+  .hex.frozen{box-shadow:inset 0 0 0 3px rgba(140,215,255,.9)}
+  .hex.frost{animation:frostFlash .5s ease}
+  @keyframes frostFlash{0%{box-shadow:inset 0 0 0 8px rgba(180,235,255,.95)}100%{box-shadow:inset 0 0 0 3px rgba(140,215,255,.9)}}
+  .hex.wall{cursor:default;background:#2b3455 !important;color:#c9b6ff !important;
+    box-shadow:inset 0 0 0 2px rgba(201,182,255,.55);font-size:.8em}
+  .hex.siphoned{animation:siphonFlash .5s ease}
+  @keyframes siphonFlash{0%{background:#8affc1}60%{background:#3aa06f}100%{}}
+  .movebar{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:12px 0 0}
+  .mvbtn{appearance:none;cursor:pointer;font:inherit;display:flex;align-items:center;gap:7px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:7px 11px;color:#cdd6ee;
+    position:relative;transition:.15s;--mc:#9fb3d8}
+  .mvbtn:hover:not(:disabled){border-color:var(--mc);background:rgba(255,255,255,.04)}
+  .mvbtn .g{font-size:15px;color:var(--mc);width:16px;text-align:center;line-height:1}
+  .mvbtn .n{font-size:13px;font-weight:600}
+  .mvbtn .ch{font-size:11px;font-weight:800;color:#06121f;background:var(--mc);border-radius:999px;padding:1px 7px;min-width:19px;text-align:center}
+  .mvbtn.on{border-color:var(--mc);box-shadow:0 0 0 1px var(--mc),0 0 18px -6px var(--mc);background:rgba(255,255,255,.05)}
+  .mvbtn.empty{opacity:.4}
+  .mvbtn:disabled{cursor:default;opacity:.4}
+  .movehint{min-height:1.15em;text-align:center;color:#aeb9d8;font-size:12.5px;margin:6px 2px 0}
   .banner{position:absolute;inset:0;display:none;flex-direction:column;gap:13px;align-items:center;justify-content:center;border-radius:18px;text-align:center;background:rgba(6,10,20,.76);backdrop-filter:blur(3px);z-index:20}
   .banner.show{display:flex;animation:fade .3s}@keyframes fade{from{opacity:0}to{opacity:1}}
   .banner h2{margin:0;font-size:28px}.banner p{margin:0;color:var(--muted)}
@@ -83,7 +102,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>CASCADE</h1><span class="tag">hex edition · clash capture · overpower a cell to take it</span></header>
+  <header class="top"><h1>CASCADE</h1><span class="tag">hex edition · clash capture · momentum moves to ebb &amp; flow the chains</span></header>
 
   <div class="controls">
     <div class="group"><label>Players</label><div class="seg" data-group="players">
@@ -105,6 +124,8 @@
   </div>
 
   <div class="players" id="scoreboard"></div>
+  <div class="movebar" id="moveBar"></div>
+  <div class="movehint" id="moveHint"></div>
 
   <div class="board-wrap">
     <div id="board"></div>
@@ -124,6 +145,18 @@
       <li><b>Clash capture:</b> an arriving force only takes a hex if it's <b>stronger</b> than the orbs there. <span class="k">More</span> orbs than the defender → you capture and keep the surplus. <span class="k2">Equal</span> → both wiped, hex goes neutral. <span class="k2">Fewer</span> → you just knock orbs off; they hold. Orbs hitting one hex from several sides in the same wave <b>combine</b> — so gang up to overwhelm.</li>
       <li><b>Instant mode</b> (toggle) = the classic rule: a single orb hijacks the hex outright. Flip between them to feel the difference.</li>
       <li><b>Collapsing terrain:</b> every burst cracks a hex; after enough it caves into a <b>void</b>, lowering its neighbors' critical mass — the board reshapes as you fight.</li>
+    </ul>
+  </details>
+
+  <details class="help">
+    <summary>Momentum moves — ebb &amp; flow the explosions</summary>
+    <ul>
+      <li>Each turn you pick <b>one</b> action from the bar above the board. <span class="k">Seed</span> is unlimited; the four powers have limited <b>charges</b> for the whole game — spend them when they swing the game.</li>
+      <li><b style="color:#f5b53d">⚡ Catalyst</b> <i>(build)</i> — supercharge one of your hexes <b>straight to critical</b> so it bursts this turn. Force a chain the moment it hurts them most.</li>
+      <li><b style="color:#7fd0ff">❄ Dampen</b> <i>(ebb)</i> — <b>freeze</b> any loaded hex for a round. It still soaks up orbs but <b>can't burst</b>, so a chain rolling toward you dies against it (it thaws just before your next turn — sometimes as a bomb).</li>
+      <li><b style="color:#8affc1">◇ Siphon</b> <i>(ebb)</i> — pull <b>one orb</b> off any loaded hex, cooling an enemy that's one short of a huge burst.</li>
+      <li><b style="color:#c9b6ff">▦ Bulwark</b> <i>(redirect)</i> — raise a <b>wall</b> on an empty hex for a round. Bursts <b>can't feed through it</b>, so you channel the flow around your side of the board.</li>
+      <li><i>Note: the AI only Seeds for now — these powers are yours to test the feel of building vs. smothering momentum.</i></li>
     </ul>
   </details>
 
@@ -149,6 +182,22 @@ const RADIUS={S:2,M:3,L:4};
 const HEXR ={S:34,M:28,L:22};
 const DECAY={stable:99,normal:3,brittle:2};
 const SPEED={calm:300,normal:185,fast:105};
+/* momentum moves — a few actions that let you build, ebb, or redirect the explosions.
+   charges:null = unlimited (Seed). label = shown in status when the move makes no chain. */
+const MOVES=[
+  {id:'seed',    name:'Seed',    glyph:'+', col:'#9fb3d8', charges:null, label:'placed an orb',
+   desc:'Drop one orb on an empty or your own hex.'},
+  {id:'catalyst',name:'Catalyst',glyph:'⚡', col:'#f5b53d', charges:2,    label:'catalyzed a hex to critical',
+   desc:'BUILD — supercharge your hex straight to critical mass, forcing a burst.'},
+  {id:'dampen',  name:'Dampen',  glyph:'❄', col:'#7fd0ff', charges:3,    label:'froze a hex',
+   desc:'EBB — freeze any loaded hex for a round; it absorbs orbs but can’t burst.'},
+  {id:'siphon',  name:'Siphon',  glyph:'◇', col:'#8affc1', charges:3,    label:'siphoned an orb',
+   desc:'EBB — pull one orb off any loaded hex, cooling its buildup.'},
+  {id:'bulwark', name:'Bulwark', glyph:'▦', col:'#c9b6ff', charges:2,    label:'raised a bulwark',
+   desc:'REDIRECT — wall an empty hex for a round; bursts can’t feed through it.'},
+];
+const MOVE=Object.fromEntries(MOVES.map(m=>[m.id,m]));
+function freshCharges(){const o={};for(const m of MOVES)if(m.charges!=null)o[m.id]=m.charges;return o;}
 
 /* ---------- ENGINE (pure, hex adjacency; copied into the node test) ---------- */
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
@@ -159,7 +208,7 @@ function buildAdj(coords){
   return coords.map(([q,r])=>{const o=[];for(const[dq,dr]of DIRS){const j=idx.get(key(q+dq,r+dr));if(j!==undefined)o.push(j);}return o;});
 }
 function critMass(cells,adj,i){let n=0;for(const k of adj[i])if(!cells[k].isVoid)n++;return Math.max(1,n);}
-function findExploding(cells,adj){const e=[];for(let i=0;i<cells.length;i++){const x=cells[i];if(!x.isVoid&&x.count>=critMass(cells,adj,i))e.push(i);}return e;}
+function findExploding(cells,adj){const e=[];for(let i=0;i<cells.length;i++){const x=cells[i];if(!x.isVoid&&!x.frozen&&!x.wall&&x.count>=critMass(cells,adj,i))e.push(i);}return e;}
 function distinctOwners(cells){const s=new Set();for(const x of cells)if(x.count>0&&x.owner!=null)s.add(x.owner);return s;}
 // one simultaneous wave; mode = 'instant' | 'clash'; returns collapses
 function applyWave(cells,adj,crackLimit,mode,ex){
@@ -177,7 +226,7 @@ function applyWave(cells,adj,crackLimit,mode,ex){
   let collapses=0;
   for(const i of ex){const cell=cells[i];if(!cell.isVoid&&cell.cracks>=crackLimit){cell.isVoid=true;cell.owner=null;cell.count=0;cell.cracks=0;collapses++;}}
   for(const [k,m] of incoming){
-    const cell=cells[k];if(cell.isVoid)continue;
+    const cell=cells[k];if(cell.isVoid||cell.wall)continue;   // walls block the burst front
     if(mode==='instant'){
       let add=0,bestO=null,bestC=-1;
       for(const [o,c] of m){add+=c;if(c>bestC){bestC=c;bestO=o;}}
@@ -225,7 +274,8 @@ function newGame(){
     coords,adj,centers,boxW,boxH,R,
     players:n,capture:settings.capture,crackLimit:DECAY[settings.decay],delay:SPEED[settings.speed],
     ai:settings.seats.slice(0,n),
-    cells:coords.map(()=>({owner:null,count:0,cracks:0,isVoid:false})),
+    cells:coords.map(()=>({owner:null,count:0,cracks:0,isVoid:false,frozen:0,wall:0})),
+    moveMode:'seed',moveCharges:Array.from({length:n},freshCharges),
     current:0,hasMoved:Array(n).fill(false),alive:Array(n).fill(true),
     busy:false,gameOver:false,winner:null,status:'',gen:(state?state.gen+1:1),
     W:(maxX-minX)+pad*2,H:(maxY-minY)+pad*2
@@ -260,6 +310,7 @@ function renderAll(){
     const cell=state.cells[i],el=hexEls[i];
     el.className='hex';
     if(cell.isVoid){el.classList.add('void');el.textContent='';el.style.background='#05080f';continue;}
+    if(cell.wall){el.classList.add('wall');el.textContent='▦';continue;}
     const masked = settings.memory!=='off' && cell.owner!=null && cell.owner!==state.current && !state.gameOver;
     const orb = cell.owner==null ? '#6b7aa0' : (masked ? '#94a0bb' : COLORS[cell.owner].orb);
     el.style.setProperty('--orb',orb);
@@ -267,13 +318,33 @@ function renderAll(){
     el.style.color=cell.owner!=null?orb:'#46527a';
     if(cell.cracks===1)el.classList.add('c1');else if(cell.cracks>=2)el.classList.add('c2');
     const cm=critMass(state.cells,state.adj,i);
-    if(cell.count>0&&cell.count===cm-1)el.classList.add('near');
+    if(cell.count>0&&cell.count===cm-1&&!cell.frozen)el.classList.add('near');
     if(cell.count>0)el.classList.add('has');
+    if(cell.frozen)el.classList.add('frozen');
     el.textContent=cell.count>0?cell.count:'';
   }
   const cur=state.gameOver?'#5b6890':COLORS[state.current].orb;
   board.style.boxShadow=`0 0 0 1px ${rgba(cur,.5)},0 0 46px -14px ${cur}`;
-  renderScore();updateHint();
+  renderScore();renderMoveBar();updateHint();
+}
+function renderMoveBar(){
+  const bar=document.getElementById('moveBar'),mh=document.getElementById('moveHint');
+  if(!bar||!state)return;
+  const human=!state.gameOver&&!state.ai[state.current],me=state.current;
+  bar.innerHTML='';
+  for(const mv of MOVES){
+    const ch=mv.charges==null?null:(state.moveCharges[me]?state.moveCharges[me][mv.id]:0);
+    const btn=document.createElement('button');
+    btn.className='mvbtn'+(state.moveMode===mv.id?' on':'')+(ch===0?' empty':'');
+    btn.style.setProperty('--mc',mv.col);
+    btn.innerHTML=`<span class="g">${mv.glyph}</span><span class="n">${mv.name}</span>`+(ch==null?'':`<span class="ch">${ch}</span>`);
+    btn.disabled=!human||ch===0;
+    btn.addEventListener('click',()=>{state.moveMode=mv.id;renderMoveBar();});
+    bar.appendChild(btn);
+  }
+  if(mh){const cur=MOVE[state.moveMode]||MOVES[0];
+    mh.innerHTML=human?`<b style="color:${cur.col}">${cur.name}</b> — ${cur.desc}`
+      :`<span style="opacity:.7">${COLORS[me].name} (AI) is playing…</span>`;}
 }
 function renderScore(){
   scoreboard.innerHTML='';
@@ -289,23 +360,46 @@ function renderScore(){
 }
 function renderStatus(){status.innerHTML=state.status;}
 
+function flashInvalid(i){hexEls[i].classList.add('invalid');setTimeout(()=>hexEls[i].classList.remove('invalid'),320);}
+function charges(p,id){return (state.moveCharges[p]&&state.moveCharges[p][id])||0;}
 function onClick(i){
   if(!state||state.busy||state.gameOver)return;
   if(state.ai[state.current])return;
-  const cell=state.cells[i];
-  if(cell.isVoid||(cell.owner!=null&&cell.owner!==state.current)){
-    hexEls[i].classList.add('invalid');setTimeout(()=>hexEls[i].classList.remove('invalid'),320);return;
+  const cell=state.cells[i],me=state.current,mode=state.moveMode;
+  if(cell.isVoid||cell.wall)return flashInvalid(i);          // void / walls are inert
+  switch(mode){
+    case 'seed':
+      if(cell.owner!=null&&cell.owner!==me)return flashInvalid(i);
+      return runAction('seed',()=>{cell.count++;cell.owner=me;});
+    case 'catalyst':                                          // BUILD: force to critical
+      if(cell.owner!=null&&cell.owner!==me||charges(me,'catalyst')<=0)return flashInvalid(i);
+      state.moveCharges[me].catalyst--;
+      return runAction('catalyst',()=>{const cm=critMass(state.cells,state.adj,i);cell.owner=me;cell.count=Math.max(cell.count+1,cm);cell.frozen=0;});
+    case 'dampen':                                            // EBB: freeze a loaded hex
+      if(cell.count<=0||charges(me,'dampen')<=0)return flashInvalid(i);
+      state.moveCharges[me].dampen--;
+      return runAction('dampen',()=>{cell.frozen=state.players;});
+    case 'siphon':                                            // EBB: pull one orb off
+      if(cell.count<=0||charges(me,'siphon')<=0)return flashInvalid(i);
+      state.moveCharges[me].siphon--;
+      return runAction('siphon',()=>{cell.count--;if(cell.count<=0){cell.count=0;cell.owner=null;}});
+    case 'bulwark':                                           // REDIRECT: wall an empty hex
+      if(cell.count>0||charges(me,'bulwark')<=0)return flashInvalid(i);
+      state.moveCharges[me].bulwark--;
+      return runAction('bulwark',()=>{cell.wall=state.players;cell.owner=null;cell.count=0;});
   }
-  doMove(i);
 }
-async function doMove(i){
+function doMove(i){const me=state.current,cell=state.cells[i];runAction('seed',()=>{cell.count++;cell.owner=me;});} // AI seed path
+async function runAction(label,applyFn){
   if(state.busy||state.gameOver)return;
   state.busy=true;state.tkn=++timerSeq;if(timerWrap)timerWrap.style.display='none';
   const mover=state.current,myGen=state.gen;
-  const cell=state.cells[i];cell.count++;cell.owner=mover;state.hasMoved[mover]=true;renderAll();
+  applyFn(mover);state.hasMoved[mover]=true;state.lastAction=(MOVE[label]||{}).label||'made a move';
+  renderAll();
   const res=await animateResolve(myGen);
   if(myGen!==state.gen)return;
-  state.busy=false;finishMove(mover,res);
+  state.busy=false;state.moveMode='seed';
+  finishMove(mover,res);
 }
 
 function cellCenter(i){return state.centers[i];}
@@ -314,7 +408,7 @@ function spawnProjectiles(ex,dur){
     const src=cellCenter(i),owner=state.cells[i].owner;if(owner==null)continue;
     const orb=COLORS[owner].orb;
     for(const k of state.adj[i]){
-      if(state.cells[k].isVoid)continue;const dst=cellCenter(k);
+      if(state.cells[k].isVoid||state.cells[k].wall)continue;const dst=cellCenter(k);
       const d=document.createElement('div');d.className='fly-orb';
       d.style.background=orb;d.style.boxShadow='0 0 9px '+orb;
       d.style.left=src.x+'px';d.style.top=src.y+'px';
@@ -359,7 +453,7 @@ function finishMove(mover,res){
     let s=`<b>${nm}</b> triggered a <b>${res.chain}-burst</b> chain`;
     if(res.collapses>0)s+=` · <b>${res.collapses}</b> hex${res.collapses>1?'es':''} collapsed`;
     state.status=s+'.';
-  }else state.status=`<b>${nm}</b> placed an orb.`;
+  }else state.status=`<b>${nm}</b> ${state.lastAction||'placed an orb'}.`;
   for(let p=0;p<state.players;p++)if(state.hasMoved[p]&&ownsCount(p)===0)state.alive[p]=false;
   const everyone=state.hasMoved.every(Boolean),aliveMoved=[];
   for(let p=0;p<state.players;p++)if(state.hasMoved[p]&&ownsCount(p)>0)aliveMoved.push(p);
@@ -371,6 +465,10 @@ function finishMove(mover,res){
   if(!state.gameOver){ if(state.ai[state.current])scheduleAI(); else startTurnTimer(); }
 }
 function advanceTurn(){
+  for(const c of state.cells){                          // tick down momentum-move timers
+    if(c.frozen>0)c.frozen--;
+    if(c.wall>0&&--c.wall===0){c.owner=null;c.count=0;}
+  }
   let g=0;
   do{state.current=(state.current+1)%state.players;g++;
     const skip=state.hasMoved[state.current]&&ownsCount(state.current)===0;
