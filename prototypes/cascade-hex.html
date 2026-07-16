@@ -393,6 +393,7 @@ function renderStatus(){status.innerHTML=state.status;}
 
 function flashInvalid(i){hexEls[i].classList.add('invalid');setTimeout(()=>hexEls[i].classList.remove('invalid'),320);}
 function charges(p,id){return (state.moveCharges[p]&&state.moveCharges[p][id])||0;}
+function enemyPresent(me){for(const c of state.cells)if(c.count>0&&c.owner!=null&&c.owner!==me)return true;return false;}
 function onClick(i){
   if(!state||state.busy||state.gameOver)return;
   if(state.ai[state.current])return;
@@ -404,6 +405,10 @@ function onClick(i){
       return runAction('seed',()=>{cell.count++;cell.owner=me;});
     case 'catalyst':                                          // BUILD: force to critical
       if(cell.owner!=null&&cell.owner!==me||charges(me,'catalyst')<=0)return flashInvalid(i);
+      // Catalyst forces a cascade — it needs an enemy on the board to burst into. With no
+      // opponent, a single-owner board can't cascade, so the over-critical cell would just
+      // sit as a landmine that detonates on the enemy's first move (turn-1 auto-win bug).
+      if(!enemyPresent(me)){flashInvalid(i);state.status='<b>⚡ Catalyst</b> needs an enemy on the board to burst into — seed a hex first.';renderStatus();return;}
       state.moveCharges[me].catalyst--;
       return runAction('catalyst',()=>{const cm=critMass(state.cells,state.adj,i);cell.owner=me;cell.count=Math.max(cell.count+1,cm);cell.frozen=0;floatLabel(i,'⚡ CATALYST','#ffce55');});
     case 'dampen':                                            // EBB: freeze a loaded hex
