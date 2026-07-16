@@ -48,6 +48,10 @@
     font-weight:800;color:#46527a;transition:transform .14s ease,filter .2s,background .2s;--orb:#6b7aa0}
   .hex:hover{filter:brightness(1.18)}
   .hex.has{color:var(--orb)}
+  .hex .pips{display:flex;flex-wrap:wrap;gap:.16em;align-items:center;justify-content:center;width:70%;max-height:82%}
+  .hex .pip{width:.36em;height:.36em;border-radius:50%;background:currentColor;box-shadow:0 0 .14em currentColor}
+  .hex .pips.n1 .pip,.hex .pips.n2 .pip,.hex .pips.n3 .pip{width:.44em;height:.44em}
+  .hex .pipnum{font-weight:800}
   .hex.near{animation:breathe 1.05s ease-in-out infinite}
   @keyframes breathe{0%,100%{filter:drop-shadow(0 0 2px var(--orb))}50%{filter:drop-shadow(0 0 9px var(--orb))}}
   .hex.boom{transform:scale(1.16);filter:drop-shadow(0 0 11px var(--orb));z-index:5}
@@ -304,6 +308,10 @@ function buildBoard(){
 
 function ownsCount(p){let s=0;for(const c of state.cells)if(c.owner===p&&c.count>0)s+=c.count;return s;}
 function rgba(hex,a){const h=hex.replace('#','');const n=parseInt(h,16);return`rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;}
+function pips(n){                                   // orb count shown as dots
+  if(n>9)return `<span class="pipnum">${n}</span>`; // fall back to a numeral above 9
+  let s=`<span class="pips n${n}">`;for(let i=0;i<n;i++)s+='<i class="pip"></i>';return s+'</span>';
+}
 
 function renderAll(){
   for(let i=0;i<state.cells.length;i++){
@@ -321,7 +329,7 @@ function renderAll(){
     if(cell.count>0&&cell.count===cm-1&&!cell.frozen)el.classList.add('near');
     if(cell.count>0)el.classList.add('has');
     if(cell.frozen)el.classList.add('frozen');
-    el.textContent=cell.count>0?cell.count:'';
+    el.innerHTML=cell.count>0?pips(cell.count):'';
   }
   const cur=state.gameOver?'#5b6890':COLORS[state.current].orb;
   board.style.boxShadow=`0 0 0 1px ${rgba(cur,.5)},0 0 46px -14px ${cur}`;
