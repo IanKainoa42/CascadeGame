@@ -513,7 +513,8 @@ function finishMove(mover,res){
   // The game ends only once the contest has really begun (≥2 players placed orbs) and
   // at most one still has any — that survivor wins.
   if(established.length>=2 && withOrbs.length<=1){
-    state.gameOver=true;state.winner=withOrbs.length===1?withOrbs[0]:mover;
+    const nextEstablished=Array.from({length:state.players-1},(_,i)=>(mover+i+1)%state.players).find(p=>state.everOwned[p]);
+    state.gameOver=true;state.winner=withOrbs.length===1?withOrbs[0]:nextEstablished;
     renderAll();renderStatus();showBanner();replayLoop();return;   // slow-mo replay behind the banner
   }
   advanceTurn();renderAll();renderStatus();
