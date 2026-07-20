@@ -6,8 +6,3 @@ app/ios/
 app/.DS_Store
 .learnings/
 .netlify/
-/native/CascadeHex/build/
-/native/CascadeHex/fastlane/AuthKey.json
-/native/CascadeHex/fastlane/report.xml
-/native/CascadeHex/*.ipa
-/native/CascadeHex/*.xcarchive

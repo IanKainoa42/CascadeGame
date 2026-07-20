@@ -1,6 +1,6 @@
 # Cascade
 
-The native SwiftUI game **hexadot** lives in [`native/CascadeHex`](native/CascadeHex). The browser prototype remains in [`prototypes/cascade-hex.html`](prototypes/cascade-hex.html) as the original rules reference.
+The native SwiftUI game **Hexadot** now lives in its own repository: [IanKainoa42/Hexadot](https://github.com/IanKainoa42/Hexadot). The browser prototype remains here in [`prototypes/cascade-hex.html`](prototypes/cascade-hex.html) as the original rules reference — the two share no code.
 
 An abstract chain-reaction strategy game. Drop an orb, trigger a cascade across the board, be the last color standing. Built on two design pillars: **tactical chain reactions** and a **dynamic, collapsing board**.
 
@@ -9,7 +9,6 @@ An abstract chain-reaction strategy game. Drop an orb, trigger a cascade across 
 - `prototypes/` — standalone HTML, open in any browser
   - `cascade.html` — original square-grid chain reaction
   - `cascade-hex.html` — hex board + the "clash" capture rule (overpower a cell to take it)
-- `native/CascadeHex/` — **hexadot**, the native SwiftUI **iPhone + iPad** app and Xcode project
 - `app/` — existing Capacitor wrapper for Hex Squad
   - `app/www/index.html` — the game, tuned for touch / safe areas / any screen
   - `app/README.md` — full build + App Store submission guide (requires a Mac with Xcode 26+)
@@ -24,7 +23,7 @@ A cell bursts when its orbs reach its number of open neighbors, sending one orb 
 
 ## Build the iOS app
 
-See `native/CascadeHex/README.md` for hexadot. The existing Hex Squad Capacitor wrapper remains documented in `app/README.md`.
+The Hex Squad Capacitor wrapper is documented in `app/README.md`. For Hexadot, see the [Hexadot repo](https://github.com/IanKainoa42/Hexadot).
 
 ## More prototypes (beyond Cascade)
 

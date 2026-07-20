@@ -1,1 +1,0 @@
-strategy,board game,hex,chain reaction,tactics,Game Center,multiplayer,ai,puzzle,abstract
