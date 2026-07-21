@@ -1,0 +1,22 @@
+[
+ {
+  "file": "resolution.json",
+  "count": 180,
+  "sha256": "56a93e8b42f22f4a5f61e43af0406bf10023ec0a9bb2c7b5f7f0e9bf95969d4b"
+ },
+ {
+  "file": "resolution-deep.json",
+  "count": 36,
+  "sha256": "def83a944646f861beed514d54468fa9000132fccbc5db2ac29ac8f105b56003"
+ },
+ {
+  "file": "moves.json",
+  "count": 11,
+  "sha256": "0d5881cbb7f20e3b3843e87f38d9b29e25da9843b421093b558564c80418ec65"
+ },
+ {
+  "file": "ai-games.json",
+  "count": 20,
+  "sha256": "eb61c0302c881c67005e058e44c1a73ee97f52dfd7eba9f3408ff408c08d5db3"
+ }
+]

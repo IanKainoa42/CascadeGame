@@ -580,7 +580,7 @@ function scheduleAI(){
 function aiChoose(){
   const me=state.current;let best=null,bestScore=-1e9;
   for(let i=0;i<state.cells.length;i++){
-    const cell=state.cells[i];if(cell.isVoid)continue;if(cell.owner!=null&&cell.owner!==me)continue;
+    const cell=state.cells[i];if(cell.isVoid||cell.wall)continue;if(cell.owner!=null&&cell.owner!==me)continue;
     const sim=state.cells.map(c=>({...c}));sim[i].count++;sim[i].owner=me;
     resolvePure(sim,state.adj,state.crackLimit,state.capture);
     let mine=0,others=0,enemyCells=0;
@@ -596,7 +596,7 @@ function enemyCellCount(cells,me){let n=0;for(const c of cells)if(c.count>0&&c.o
 function computeBest(me){
   let best=null,bestScore=-1e9,info=null;
   for(let i=0;i<state.cells.length;i++){
-    const cell=state.cells[i];if(cell.isVoid)continue;if(cell.owner!=null&&cell.owner!==me)continue;
+    const cell=state.cells[i];if(cell.isVoid||cell.wall)continue;if(cell.owner!=null&&cell.owner!==me)continue;
     const sim=state.cells.map(c=>({...c}));sim[i].count++;sim[i].owner=me;
     const res=resolvePure(sim,state.adj,state.crackLimit,state.capture);
     let mine=0,others=0,enemyCells=0;
